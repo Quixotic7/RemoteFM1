@@ -602,6 +602,16 @@ if (!existsSync(new URL("remotefm1.mjs", BUILT)) || !existsSync(new URL("fakeuni
 }
 
 
+// ---- the tiles' pictures (js/fw-browser.js catalogImages): a card found by the .rfm1's id and by the Hub's, without its _
+{
+  const { catalogImages } = await import("./js/fw-browser.js");
+  const cards = { chord_run: { image: "images/chord_run.webp" }, a_b: { image: "images/a_b.png" }, ab: { image: "images/ab.png" }, none: {} };
+  const m = await catalogImages(async () => ({ ok: true, json: async () => ({ firmwares: cards }) }));
+  const end = (id) => (m.get(id) || "").split("/").pop();
+  ok(end("chord_run") === "chord_run.webp" && end("chordrun") === "chord_run.webp" && end("ab") === "ab.png" && end("a_b") === "a_b.png" && !m.has("none"),
+     "tiles: a card's picture found under its id and without its _; a card with that very id first");
+}
+
 // ---- the running firmware's source link (live.js sourceOf): the version that runs, for every kind of firmware
 {
   const { sourceOf } = await import("./js/live.js");
