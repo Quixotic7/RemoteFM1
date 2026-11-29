@@ -271,6 +271,8 @@ for (const d of JSON.parse(readFileSync(join(SITE, "data", "site-rfm1.json"), "u
 //   - a Hub firmware or an FM1VST core: the .rfm1 joins its engines; it is the default when its version is the Hub's and
 //     the native core's or newer (unsure counts as older), else it is an alternative and the default stays;
 //   - anything else: a new entry, its card text from data/fw-catalog.json, else RemoteFM1FW's catalog.json (else Other).
+// A RemoteFM1FW card whose "overrides" lists "what" (the owner's own description, e.g. what the .rfm1 leaves out): its
+// what, and its tag where it has one, before the Hub's; ownText keeps them in the page's live merge (live.js mergeLive).
 const fwDir = arg("--fw-catalog", null);
 let fwRelease = null;
 if (fwDir) {
@@ -292,6 +294,13 @@ if (fwDir) {
                    beta: c.beta === true || undefined };
     for (const k of Object.keys(card)) if (card[k] === undefined) delete card[k];
     return card;
+  };
+  const ownText = (...ids) => {                // by the manifest's id, else the entry's (stranger_synth, the Hub's strangersynth)
+    const c = ids.map((id) => fwCards[id]).find((x) => x && typeof x === "object");
+    const what = c && Array.isArray(c.overrides) && c.overrides.includes("what") ? str(c.what, 600) : undefined;
+    if (!what) return {};
+    const tag = str(c.tag, 60);
+    return { what, ...(tag ? { tag } : {}), ownText: true };
   };
   const rel = relative(SITE, fwDir).split(sep).join("/");
   if (rel.startsWith("..")) { console.error(`build_catalog: --fw-catalog ${fwDir} is not inside web/site`); process.exit(1); }
@@ -322,9 +331,9 @@ if (fwDir) {
     if (i < 0) {
       if (!card) console.log(`build_catalog: ${r.id} (${name}) has no card text in data/fw-catalog.json or RemoteFM1FW's catalog: category Other`);
       if (!r.what) r.what = `${r.name} by ${r.authorFull}, built to WebAssembly (.rfm1) and run natively here.`;
-      firmwares.push(r); added++; continue;
+      firmwares.push({ ...r, ...ownText(m.id, r.id) }); added++; continue;
     }
-    const h = firmwares[i];
+    const h = firmwares[i] = { ...firmwares[i], ...ownText(m.id, firmwares[i].id) };
     if (h.engines.includes("rfm1") && h.rfm1) {
       if (compareVersions(r.version, h.rfm1.version) > 0) { firmwares[i] = { ...h, rfm1: r.rfm1 }; merged++; console.log(`build_catalog: ${r.id}: ${name} replaces ${h.rfm1.fileName}`); }
       else { kept++; console.log(`build_catalog: ${r.id}: ${h.rfm1.fileName} (the site's own) kept over ${name}`); }

@@ -1530,7 +1530,8 @@ if (!existsSync(new URL("remotefm1.mjs", BUILT)) || !existsSync(new URL("fakeuni
   const files = { "sloop-9.9.rfm1": withManifest({ id: "sloop", name: "SLOOP", version: "9.9" }), "jiant-0.0.1.rfm1": withManifest({ id: "jiant", name: "JIANT FM", version: "0.0.1" }),
     "clipper-1.3.rfm1": withManifest({ id: "clipper", name: "Clipper", version: "1.3" }), "zzz-0.1.rfm1": withManifest({ id: "zzz", name: "Zzz", version: "0.1" }), "s1vave-1.0.rfm1": src,
     "remotefm1-0.4.0.rfm1": withManifest({ id: "remotefm1", name: "RemoteFM1", version: "0.4.0", license: "MPL-2.0" }),
-    "hortator-0.26.0.rfm1": withManifest({ id: "hortator", name: "Hortator", version: "0.26.0" }) };
+    "hortator-0.26.0.rfm1": withManifest({ id: "hortator", name: "Hortator", version: "0.26.0" }),
+    "pig_eon-0.1.rfm1": withManifest({ id: "pig_eon", name: "Pigeon", version: "0.1" }) };
   let sums = "";
   for (const [n, b] of Object.entries(files)) { writeFileSync(new URL(n, dir), b); sums += `${createHash("sha256").update(b).digest("hex")}  ${n}\n`; }
   writeFileSync(new URL("SHA256SUMS", dir), sums);
@@ -1539,13 +1540,24 @@ if (!existsSync(new URL("remotefm1.mjs", BUILT)) || !existsSync(new URL("fakeuni
   writeFileSync(new URL("catalog.json", dir), JSON.stringify({ schema: 1, firmwares: {
     zzz: { editor: "https://z.example/webapp/editor/", port: "Zzz FM-1" }, clipper: { editor: "https://c.example/editor/", port: "Clipper" },
     skiff: { editor: "https://illuminus5.github.io/skiff/webapp/editor/", port: "Felucca" }, sloop: { port: "bad\u0001port", editor: "javascript:alert(1)" },
-    hortator: { editor: "https://deadactive.github.io/hortator/webapp/editor/", port: "Hortator" } } }));
+    hortator: { editor: "https://deadactive.github.io/hortator/webapp/editor/", port: "Hortator" },
+    jiant: { what: "Not an override either.", tag: "No" },
+    pig_eon: { what: "Our own words.", tag: "Our tag", overrides: ["what"] } } }));
   const out = join(tmpdir(), `fwcat-${process.pid}.json`), bc = fileURLToPath(new URL("./tools/build_catalog.mjs", import.meta.url));
   const log = execFileSync(process.execPath, [bc, "--fw-catalog", dirPath, "--out", out], { encoding: "utf8" });
   const c = JSON.parse(readFileSync(out, "utf8")), by = new Map(c.firmwares.map((f) => [f.id, f])), rel = `.test-fw-${process.pid}`;
   const sl = by.get("sloop"), ji = by.get("jiant"), cl = by.get("clipper"), zz = by.get("zzz"), s1 = by.get("s1vave");
-  ok(c.firmwares.length === cat.firmwares.length + 2 && c.fwCatalog.tag === "fixture" && /7 \.rfm1 files, 2 new entries, 4 merged, 1 kept/.test(log),
-     "fw catalog: seven files -> two new entries, four merged, S1Vave's own kept");
+  ok(c.firmwares.length === cat.firmwares.length + 2 && c.fwCatalog.tag === "fixture" && /8 \.rfm1 files, 2 new entries, 5 merged, 1 kept/.test(log),
+     "fw catalog: eight files -> two new entries, five merged, S1Vave's own kept");
+  {
+    // the owner's own description (a card's "overrides" lists "what"), over the Hub's and through the live merge
+    const pi = by.get("pigeon"), was = (id) => cat.firmwares.find((f) => f.id === id);
+    const live = (id) => L.mergeLive(c, { firmwares: [{ id, name: id, version: "99", pkg: "fw/x.fwsc", sha256: "ab".repeat(32), what: "The Hub's live words." }] }).firmwares.find((f) => f.id === id);
+    ok(pi.what === "Our own words." && pi.tag === "Our tag" && pi.ownText === true && live("pigeon").what === "Our own words."
+       && live("pigeon").tag === "Our tag" && live("pigeon").version === "99"
+       && ji.what === was("jiant").what && ji.tag === was("jiant").tag && !("ownText" in ji) && live("jiant").what === "The Hub's live words.",
+       "fw catalog: an overridden description (and its tag) wins over the Hub's, live too (the version still the Hub's), its id spelled otherwise; a card without the override changes nothing");
+  }
   ok(zz.editor === "https://z.example/webapp/editor/" && zz.port === "Zzz FM-1" && cl.port === "Clipper" && cl.editor === "https://c.example/editor/"
      && by.get("skiff").editor === "https://illuminus5.github.io/skiff/" && by.get("skiff").liveEditor === "https://illuminus5.github.io/skiff/webapp/editor/"
      && sl.port === undefined && sl.editor === "https://isod89.github.io/sloop-fm1/webapp/editor/" && /RemoteFM1FW's catalog: 2 editors filled in, 4 ports/.test(log),
@@ -1602,8 +1614,8 @@ if (!existsSync(new URL("remotefm1.mjs", BUILT)) || !existsSync(new URL("fakeuni
   const fwSums = new Map(Object.entries(files).map(([n, b]) => [`${rel}/${n}`, createHash("sha256").update(b).digest("hex")]));
   const g = (cc, have = () => true, sha = (p) => fwSums.get(p)) => G.guardSite({ catalog: cc, has: have, expected: [], managers: { managers: [] }, sha, fwSums }).errors.filter((e) => /RemoteFM1FW/.test(e));
   ok(g(c).length === 0 && g({ ...c, firmwares: c.firmwares.filter((f) => f.id !== "zzz") }).some((e) => /zzz-0\.1\.rfm1 \(RemoteFM1FW\) has no catalog entry/.test(e))
-     && g(c, (p) => !/clipper/.test(p)).some((e) => /clipper-1\.3\.rfm1 .* not in the site/.test(e)) && g(c, () => true, () => "0".repeat(64)).length === 7
-     && G.fwSumsOf(dirPath + "/..", rel).size === 7,
+     && g(c, (p) => !/clipper/.test(p)).some((e) => /clipper-1\.3\.rfm1 .* not in the site/.test(e)) && g(c, () => true, () => "0".repeat(64)).length === Object.keys(files).length
+     && G.fwSumsOf(dirPath + "/..", rel).size === Object.keys(files).length,
      "guard: RemoteFM1FW's files: each there, at its SHA256SUMS hash, and listed");
   // fetch_fw_catalog --from: checked against SHA256SUMS; a bad hash writes nothing
   const ff = fileURLToPath(new URL("./tools/fetch_fw_catalog.mjs", import.meta.url)), fout = join(tmpdir(), `fwfetch-${process.pid}`);
@@ -1611,7 +1623,7 @@ if (!existsSync(new URL("remotefm1.mjs", BUILT)) || !existsSync(new URL("fakeuni
   writeFileSync(new URL("zzz-0.1.rfm1", dir), Buffer.from("bad"));
   let bad = "";
   try { execFileSync(process.execPath, [ff, "--from", dirPath, "--out", fout + "-bad"], { encoding: "utf8", stdio: "pipe" }); } catch (e) { bad = String(e.stderr); }
-  ok(/7 \.rfm1 files/.test(r1) && existsSync(join(fout, "release.json")) && JSON.parse(readFileSync(join(fout, "catalog.json"), "utf8")).firmwares.zzz.port === "Zzz FM-1" && /zzz-0\.1\.rfm1: SHA-256 .* SHA256SUMS says/.test(bad) && !existsSync(fout + "-bad"),
+  ok(r1.includes(`${Object.keys(files).length} .rfm1 files`) && existsSync(join(fout, "release.json")) && JSON.parse(readFileSync(join(fout, "catalog.json"), "utf8")).firmwares.zzz.port === "Zzz FM-1" && /zzz-0\.1\.rfm1: SHA-256 .* SHA256SUMS says/.test(bad) && !existsSync(fout + "-bad"),
      "fetch_fw_catalog: --from copies and checks; a file not its SHA256SUMS line fails, writing nothing");
   // the browser: native (.rfm1 / native core) first, the emulated-only (.fwsc) below
   const sec = L.browseSections(c.firmwares);

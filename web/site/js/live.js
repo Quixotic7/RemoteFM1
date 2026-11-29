@@ -276,7 +276,8 @@ export function mergeLive(snapshot, hub, { emuSkip = {} } = {}) {
     if (!old) { out.push({ ...siteEntry(h, { emuSkip }), live: true, added: true }); continue; }
     const emu = { ...old.emu, ...emuOf(h) };
     const e = { ...old, version: String(h.version ?? old.version), emu, live: true,
-      what: h.what || old.what, source: h.source || old.source, release: h.release || old.release, play: h.play || old.play, beta: !!h.beta };
+      what: (old.ownText && old.what) || h.what || old.what,   // (ownText: the owner's, build_catalog.mjs)
+      source: h.source || old.source, release: h.release || old.release, play: h.play || old.play, beta: !!h.beta };
     if (!old.engines.includes("emu")) e.engines = [...old.engines, "emu"];
     delete e.snapshot;
     if (old.emu && old.emu.pkg && (old.emu.pkg !== emu.pkg || old.version !== e.version)) e.snapshot = { version: old.version, emu: old.emu };
