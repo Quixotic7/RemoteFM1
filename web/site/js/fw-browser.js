@@ -20,7 +20,7 @@
 //             Uint8Array, 512 bytes), note? (a short line under the version), busy? (0..100: downloading) }]
 export const FANTASY = "Fantasy CFW";
 const FW_CATALOG = "https://raw.githubusercontent.com/Quixotic7/RemoteFM1FW/main/catalog/";
-const IMG_KEY = "fwb.images.v1", IMG_TTL = 6 * 3600 * 1000;
+const IMG_KEY = "fwb.images.v2", IMG_TTL = 6 * 3600 * 1000;
 
 // ---- the DOM (no dependency on either host's helpers)
 function el(tag, attrs, ...kids) {
@@ -83,7 +83,8 @@ export function bitsUrl(bits, fg, bg) {
 }
 
 // ---- RemoteFM1FW's catalog images by firmware id (catalog/SCHEMA.md "image", relative to catalog/): fetched once a
-// page, kept 6 hours in localStorage; a failure (offline) leaves the other thumbnails
+// page, kept 6 hours in localStorage; a failure (offline) leaves the other thumbnails. The cards go by the .rfm1's own
+// id, the site's entries by the Hub's, which has no _ (chord_run, the Hub's chordrun): found under both
 let imagesP = null;
 export function catalogImages(fetchFn = (u, o) => fetch(u, o)) {
   if (imagesP) return imagesP;
@@ -97,6 +98,7 @@ export function catalogImages(fetchFn = (u, o) => fetch(u, o)) {
         if (!f || typeof f.image !== "string" || !f.image) continue;
         try { const u = new URL(f.image, FW_CATALOG); if (u.protocol === "https:") map[id] = u.href; } catch (_) {}
       }
+      for (const id of Object.keys(map)) map[id.replace(/_/g, "")] ??= map[id];
       try { localStorage.setItem(IMG_KEY, JSON.stringify({ t: Date.now(), map })); } catch (_) {}
       return new Map(Object.entries(map));
     } catch (_) { return new Map(); }
