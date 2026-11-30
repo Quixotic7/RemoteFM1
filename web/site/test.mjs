@@ -1537,7 +1537,8 @@ if (!existsSync(new URL("remotefm1.mjs", BUILT)) || !existsSync(new URL("fakeuni
   };
   const dir = new URL(`./.test-fw-${process.pid}/`, import.meta.url), dirPath = fileURLToPath(dir);
   mkdirSync(dir, { recursive: true });
-  const files = { "sloop-9.9.rfm1": withManifest({ id: "sloop", name: "SLOOP", version: "9.9" }), "jiant-0.0.1.rfm1": withManifest({ id: "jiant", name: "JIANT FM", version: "0.0.1" }),
+  const files = { "sloop-9.9.rfm1": withManifest({ id: "sloop", name: "SLOOP", version: "9.9", source_url: "https://github.com/isod89/sloop-fm1@0123456" }),
+    "fm106-0.1.rfm1": withManifest({ id: "fm106", name: "Another FM-106", version: "0.1", source_url: "https://github.com/someone/other@0123456" }), "jiant-0.0.1.rfm1": withManifest({ id: "jiant", name: "JIANT FM", version: "0.0.1" }),
     "clipper-1.3.rfm1": withManifest({ id: "clipper", name: "Clipper", version: "1.3" }), "zzz-0.1.rfm1": withManifest({ id: "zzz", name: "Zzz", version: "0.1" }), "s1vave-1.0.rfm1": src,
     "remotefm1-0.4.0.rfm1": withManifest({ id: "remotefm1", name: "RemoteFM1", version: "0.4.0", license: "MPL-2.0" }),
     "hortator-0.26.0.rfm1": withManifest({ id: "hortator", name: "Hortator", version: "0.26.0" }),
@@ -1549,16 +1550,16 @@ if (!existsSync(new URL("remotefm1.mjs", BUILT)) || !existsSync(new URL("fakeuni
   // its catalog/catalog.json (fetch_fw_catalog.mjs puts it beside the files): editors and USB port names by id
   writeFileSync(new URL("catalog.json", dir), JSON.stringify({ schema: 1, firmwares: {
     zzz: { editor: "https://z.example/webapp/editor/", port: "Zzz FM-1" }, clipper: { editor: "https://c.example/editor/", port: "Clipper" },
-    skiff: { editor: "https://illuminus5.github.io/skiff/webapp/editor/", port: "Felucca" }, sloop: { port: "bad\u0001port", editor: "javascript:alert(1)" },
-    hortator: { editor: "https://deadactive.github.io/hortator/webapp/editor/", port: "Hortator", what: "Not an override.", tag: "Just the tag", overrides: ["image", "tag"] },
-    jiant: { what: "Not an override either.", tag: "No" },
+    skiff: { editor: "https://illuminus5.github.io/skiff/webapp/editor/", port: "Felucca" }, sloop: { port: "bad\u0001port", editor: "javascript:alert(1)", site: "https://sloop.example/" },
+    hortator: { editor: "https://deadactive.github.io/hortator/webapp/editor/", port: "Hortator", site: "https://other.example/", what: "Not an override.", tag: "Just the tag", overrides: ["image", "tag"] },
+    jiant: { what: "Not an override either.", tag: "No" }, fm106: { site: "https://another.example/" },
     pig_eon: { what: "Our own words.", tag: "Our tag", overrides: ["what"] } } }));
   const out = join(tmpdir(), `fwcat-${process.pid}.json`), bc = fileURLToPath(new URL("./tools/build_catalog.mjs", import.meta.url));
   const log = execFileSync(process.execPath, [bc, "--fw-catalog", dirPath, "--out", out], { encoding: "utf8" });
   const c = JSON.parse(readFileSync(out, "utf8")), by = new Map(c.firmwares.map((f) => [f.id, f])), rel = `.test-fw-${process.pid}`;
   const sl = by.get("sloop"), ji = by.get("jiant"), cl = by.get("clipper"), zz = by.get("zzz"), s1 = by.get("s1vave");
-  ok(c.firmwares.length === cat.firmwares.length + 2 && c.fwCatalog.tag === "fixture" && /8 \.rfm1 files, 2 new entries, 5 merged, 1 kept/.test(log),
-     "fw catalog: eight files -> two new entries, five merged, S1Vave's own kept");
+  ok(c.firmwares.length === cat.firmwares.length + 2 && c.fwCatalog.tag === "fixture" && /9 \.rfm1 files, 2 new entries, 6 merged, 1 kept/.test(log),
+     "fw catalog: nine files -> two new entries, six merged, S1Vave's own kept");
   {
     // the owner's own description (a card's "overrides" lists "what"), over the Hub's and through the live merge
     const pi = by.get("pigeon"), was = (id) => cat.firmwares.find((f) => f.id === id);
@@ -1571,6 +1572,10 @@ if (!existsSync(new URL("remotefm1.mjs", BUILT)) || !existsSync(new URL("fakeuni
     ok(ho.tag === "Just the tag" && ho.what === was("hortator").what && ho.what !== "Not an override." && !("ownText" in ho)
        && live("hortator").tag === "Just the tag" && live("hortator").what === "The Hub's live words.",
        "fw catalog: an overridden tag alone wins over the Hub's, live too; the description stays the Hub's");
+    ok(was("sloop").site === "https://github.com/isod89/sloop-fm1" && sl.site === "https://sloop.example/" && live("sloop").site === "https://sloop.example/"
+       && sl.source === was("sloop").source && ho.site === was("hortator").site && ho.site !== "https://other.example/" && ji.site === was("jiant").site
+       && was("fm106").site === "https://github.com/PatttF/fm-106" && by.get("fm106").site === was("fm106").site && by.get("fm106").rfm1,
+       "fw catalog: a card's site replaces the Hub's where that is only the GitHub repository, live too; a site of its own stays, and so does one whose .rfm1 is another repository's");
   }
   ok(zz.editor === "https://z.example/webapp/editor/" && zz.port === "Zzz FM-1" && cl.port === "Clipper" && cl.editor === "https://c.example/editor/"
      && by.get("skiff").editor === "https://illuminus5.github.io/skiff/" && by.get("skiff").liveEditor === "https://illuminus5.github.io/skiff/webapp/editor/"

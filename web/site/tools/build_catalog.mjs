@@ -274,6 +274,9 @@ for (const d of JSON.parse(readFileSync(join(SITE, "data", "site-rfm1.json"), "u
 // A RemoteFM1FW card whose "overrides" lists "what" (the owner's own description, e.g. what the .rfm1 leaves out): its
 // what, and its tag where it has one, before the Hub's; ownText keeps them in the page's live merge (live.js mergeLive).
 // One that lists "tag" alone: its tag only, the description stays the Hub's (the live merge never changes a tag).
+// A card's site (no override needed): where the Hub's is only the firmware's GitHub repository, which source links to
+// anyway, and the card's is a page outside github.com. Only when the .rfm1 is built from that repository: an id can be
+// two firmwares' (twochannels' AURORA, the Hub's Aurora). The apps show it as Website; the live merge never changes it.
 const fwDir = arg("--fw-catalog", null);
 let fwRelease = null;
 if (fwDir) {
@@ -296,8 +299,16 @@ if (fwDir) {
     for (const k of Object.keys(card)) if (card[k] === undefined) delete card[k];
     return card;
   };
-  const ownText = (...ids) => {                // by the manifest's id, else the entry's (stranger_synth, the Hub's strangersynth)
-    const c = ids.map((id) => fwCards[id]).find((x) => x && typeof x === "object");
+  // by the manifest's id, else the entry's (stranger_synth, the Hub's strangersynth)
+  const fwCard = (...ids) => ids.map((id) => fwCards[id]).find((x) => x && typeof x === "object");
+  const ownSite = (h, r, ...ids) => {          // (r: the .rfm1's entry, its repo from its source_url)
+    const c = fwCard(...ids), site = c && /^https:\/\/[^\s"<>]+$/.test(c.site || "") ? c.site : "";
+    const repo = String(h.repo || "").toLowerCase(), same = !!repo && repo === String(r.repo || "").toLowerCase();
+    const repoOnly = String(h.site || "").replace(/\/+$/, "").toLowerCase() === `https://github.com/${repo}`;
+    return same && repoOnly && site && !/^https:\/\/(www\.)?github\.com(\/|$)/i.test(site) ? { site } : {};
+  };
+  const ownText = (...ids) => {
+    const c = fwCard(...ids);
     const over = (k) => !!c && Array.isArray(c.overrides) && c.overrides.includes(k);
     const what = over("what") ? str(c.what, 600) : undefined, tag = what || over("tag") ? str(c.tag, 60) : undefined;
     return { ...(tag ? { tag } : {}), ...(what ? { what, ownText: true } : {}) };
@@ -333,7 +344,7 @@ if (fwDir) {
       if (!r.what) r.what = `${r.name} by ${r.authorFull}, built to WebAssembly (.rfm1) and run natively here.`;
       firmwares.push({ ...r, ...ownText(m.id, r.id) }); added++; continue;
     }
-    const h = firmwares[i] = { ...firmwares[i], ...ownText(m.id, firmwares[i].id) };
+    const h = firmwares[i] = { ...firmwares[i], ...ownText(m.id, firmwares[i].id), ...ownSite(firmwares[i], r, m.id, firmwares[i].id) };
     if (h.engines.includes("rfm1") && h.rfm1) {
       if (compareVersions(r.version, h.rfm1.version) > 0) { firmwares[i] = { ...h, rfm1: r.rfm1 }; merged++; console.log(`build_catalog: ${r.id}: ${name} replaces ${h.rfm1.fileName}`); }
       else { kept++; console.log(`build_catalog: ${r.id}: ${h.rfm1.fileName} (the site's own) kept over ${name}`); }
