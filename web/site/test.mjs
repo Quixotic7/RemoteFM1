@@ -1550,7 +1550,7 @@ if (!existsSync(new URL("remotefm1.mjs", BUILT)) || !existsSync(new URL("fakeuni
   writeFileSync(new URL("catalog.json", dir), JSON.stringify({ schema: 1, firmwares: {
     zzz: { editor: "https://z.example/webapp/editor/", port: "Zzz FM-1" }, clipper: { editor: "https://c.example/editor/", port: "Clipper" },
     skiff: { editor: "https://illuminus5.github.io/skiff/webapp/editor/", port: "Felucca" }, sloop: { port: "bad\u0001port", editor: "javascript:alert(1)" },
-    hortator: { editor: "https://deadactive.github.io/hortator/webapp/editor/", port: "Hortator" },
+    hortator: { editor: "https://deadactive.github.io/hortator/webapp/editor/", port: "Hortator", what: "Not an override.", tag: "Just the tag", overrides: ["image", "tag"] },
     jiant: { what: "Not an override either.", tag: "No" },
     pig_eon: { what: "Our own words.", tag: "Our tag", overrides: ["what"] } } }));
   const out = join(tmpdir(), `fwcat-${process.pid}.json`), bc = fileURLToPath(new URL("./tools/build_catalog.mjs", import.meta.url));
@@ -1567,6 +1567,10 @@ if (!existsSync(new URL("remotefm1.mjs", BUILT)) || !existsSync(new URL("fakeuni
        && live("pigeon").tag === "Our tag" && live("pigeon").version === "99"
        && ji.what === was("jiant").what && ji.tag === was("jiant").tag && !("ownText" in ji) && live("jiant").what === "The Hub's live words.",
        "fw catalog: an overridden description (and its tag) wins over the Hub's, live too (the version still the Hub's), its id spelled otherwise; a card without the override changes nothing");
+    const ho = by.get("hortator");
+    ok(ho.tag === "Just the tag" && ho.what === was("hortator").what && ho.what !== "Not an override." && !("ownText" in ho)
+       && live("hortator").tag === "Just the tag" && live("hortator").what === "The Hub's live words.",
+       "fw catalog: an overridden tag alone wins over the Hub's, live too; the description stays the Hub's");
   }
   ok(zz.editor === "https://z.example/webapp/editor/" && zz.port === "Zzz FM-1" && cl.port === "Clipper" && cl.editor === "https://c.example/editor/"
      && by.get("skiff").editor === "https://illuminus5.github.io/skiff/" && by.get("skiff").liveEditor === "https://illuminus5.github.io/skiff/webapp/editor/"
