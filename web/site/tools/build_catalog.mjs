@@ -273,6 +273,7 @@ for (const d of JSON.parse(readFileSync(join(SITE, "data", "site-rfm1.json"), "u
 //   - anything else: a new entry, its card text from data/fw-catalog.json, else RemoteFM1FW's catalog.json (else Other).
 // A RemoteFM1FW card whose "overrides" lists "what" (the owner's own description, e.g. what the .rfm1 leaves out): its
 // what, and its tag where it has one, before the Hub's; ownText keeps them in the page's live merge (live.js mergeLive).
+// One that lists "tag" alone: its tag only, the description stays the Hub's (the live merge never changes a tag).
 const fwDir = arg("--fw-catalog", null);
 let fwRelease = null;
 if (fwDir) {
@@ -297,10 +298,9 @@ if (fwDir) {
   };
   const ownText = (...ids) => {                // by the manifest's id, else the entry's (stranger_synth, the Hub's strangersynth)
     const c = ids.map((id) => fwCards[id]).find((x) => x && typeof x === "object");
-    const what = c && Array.isArray(c.overrides) && c.overrides.includes("what") ? str(c.what, 600) : undefined;
-    if (!what) return {};
-    const tag = str(c.tag, 60);
-    return { what, ...(tag ? { tag } : {}), ownText: true };
+    const over = (k) => !!c && Array.isArray(c.overrides) && c.overrides.includes(k);
+    const what = over("what") ? str(c.what, 600) : undefined, tag = what || over("tag") ? str(c.tag, 60) : undefined;
+    return { ...(tag ? { tag } : {}), ...(what ? { what, ownText: true } : {}) };
   };
   const rel = relative(SITE, fwDir).split(sep).join("/");
   if (rel.startsWith("..")) { console.error(`build_catalog: --fw-catalog ${fwDir} is not inside web/site`); process.exit(1); }
