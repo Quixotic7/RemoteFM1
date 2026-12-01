@@ -1183,6 +1183,19 @@ int app_expect(const char *what, int *got)
         *got = (int)SA_NSET;
     else if (!strcmp(what, "sa_mfocus"))
         *got = sa.mfocus;
+#if FM1B_BLE
+    else if (!strcmp(what, "sa_bt_st"))            /* the BLUETOOTH row as drawn: its state (SBT_V_*), its second
+                                                    * line (SBT_L_*), RECALIBRATE armed; its row */
+        *got = ui.bt_st;
+    else if (!strcmp(what, "sa_bt_line"))
+        *got = ui.bt_line;
+    else if (!strcmp(what, "sa_bt_armed"))
+        *got = sbt.armed;
+    else if (!strcmp(what, "sa_store_dirty"))      /* settings changed, not saved yet */
+        *got = sa.store_dirty;
+    else if (!strcmp(what, "sa_bt_row"))
+        *got = (int)SA_SET_BT;
+#endif
     else if (!strcmp(what, "sa_usb_lost"))         /* plat_usb_lost taken: USB's notes let go (sa_usb_lost) */
         *got = (int)sa.usb_lost;
     else if (!strcmp(what, "sa_usbh_said"))        /* USB HOST's row: NOT MIDI (4), LOW-SPEED (5), else 0 */

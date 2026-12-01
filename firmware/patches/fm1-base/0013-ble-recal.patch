@@ -1,0 +1,146 @@
+diff --git a/ble/shim/misc.c b/ble/shim/misc.c
+index 096b4ef..927f53c 100644
+--- a/ble/shim/misc.c
++++ b/ble/shim/misc.c
+@@ -536,6 +536,24 @@ int wifi_get_rf_trim_data(void *info, int size) { return syscfg_read(VM_WIFI_RF_
+ int wifi_set_rf_trim_data(void *info, int size) { return syscfg_write(VM_WIFI_RF_INIT_INFO, info, (u16)size) == size ? 0 : -1; }
+ #endif
+ 
++/* plat_ble_recal: the kept trim's record out, of the copy in RAM too (or the next syscfg_write would put it back in
++ * the flash); every other record as it is. Not saved: the copy is read from the flash again */
++int shim_cal_forget(void)
++{
++    u32 at, l;
++    cfg_load();
++    if (!cfg_find(VM_WIFI_RF_INIT_INFO, &at, &l))
++        return 0;
++    if (at + 4u + l > cfg_len)
++        return -1;                                 /* (cut short: left alone) */
++    memmove(&cfg[at], &cfg[at + 4u + l], cfg_len - at - 4u - l);
++    cfg_len -= 4u + l;
++    if (shim_store_save(cfg, cfg_len) == 0)
++        return 0;
++    cfg_len = 0xFFFFFFFFu;
++    return -1;
++}
++
+ int bt_event_notify(int from, void *event)
+ {
+     shim_bt_event(from, event, 0);
+diff --git a/ble/shim/shim.h b/ble/shim/shim.h
+index 7f5a98c..f599738 100644
+--- a/ble/shim/shim.h
++++ b/ble/shim/shim.h
+@@ -61,6 +61,7 @@ void shim_delay_us(uint32_t us);      /* a busy wait in RAM (.ram_text), the wat
+ void shim_log(const char *s);         /* a line for the screen's log */
+ int shim_store_load(void *dst, uint32_t max);   /* syscfg's flash object */
+ int shim_store_save(const void *src, uint32_t len);
++int shim_cal_forget(void);            /* the radio's kept trim out of syscfg (plat_ble_recal): 0, or negative: not saved */
+ void shim_bt_event(int from, const void *event, int len);
+ 
+ /* the shim, to the firmware */
+diff --git a/device/ble_none.c b/device/ble_none.c
+index 121247b..8ea400a 100644
+--- a/device/ble_none.c
++++ b/device/ble_none.c
+@@ -30,3 +30,4 @@ int plat_ble_device(void) { return BLE_DEV_OFF; }
+ int plat_ble_passkey(void) { return -1; }
+ #include "ble_peers_none.c"
+ void plat_ble_enable(int on) { (void)on; }
++int plat_ble_recal(void) { return 0; }
+diff --git a/device/bt_own.c b/device/bt_own.c
+index 2ff5b1d..b691c87 100644
+--- a/device/bt_own.c
++++ b/device/bt_own.c
+@@ -458,3 +458,4 @@ int plat_ble_passkey(void) { return -1; }
+ #include "ble_peers_none.c"
+ #endif
+ void plat_ble_start(void) { ble_start(); }
++int plat_ble_recal(void) { return 0; }        /* (calibrated at every start) */
+diff --git a/device/radio.c b/device/radio.c
+index b96e492..7942b62 100644
+--- a/device/radio.c
++++ b/device/radio.c
+@@ -857,6 +857,7 @@ int plat_ble_passkey(void) { return -1; }
+ #include "ble_peers_none.c"
+ #endif
+ void plat_ble_start(void) { ble_start(); }
++int plat_ble_recal(void) { return shim_cal_forget(); }
+ #endif                                            /* (FM1B_BLE_OWN) */
+ #else
+ #include "ble_none.c"
+diff --git a/host/plat_host.c b/host/plat_host.c
+index 9993be2..d01b575 100644
+--- a/host/plat_host.c
++++ b/host/plat_host.c
+@@ -551,6 +551,8 @@ void plat_ble_name(char *name)                  /* as device/radio.c ble_midi_na
+     h ^= h >> 16;
+     snprintf(name, 10, "FM-1 %04X", (unsigned)(h & 0xFFFFu));
+ }
++static int ble_stuck, ble_nosave, ble_recals;    /* "ble stuck": a start never ready; "ble nosave" / "ble save":
++                                                 * plat_ble_recal's save fails / works; the calibrations forgotten */
+ static int ble_link;                            /* "ble link": a computer linked, not listening yet */
+ int plat_ble_connected(void) { return ble_conn; }
+ int plat_ble_linked(void) { return ble_conn || ble_link; }
+@@ -576,7 +578,7 @@ static uint32_t bdev_t;
+ static void bdev_report(void);
+ static void ble_tick(void)
+ {
+-    if (ble_state == BLE_STARTING && now_ms - ble_t0 >= 1000u) {
++    if (ble_state == BLE_STARTING && !ble_stuck && now_ms - ble_t0 >= 1000u) {
+         ble_state = BLE_READY;
+         ble_say("BT init ok: starting BLE");
+     }
+@@ -675,6 +677,13 @@ void plat_ble_enable(int on)
+         plat_ble_start();
+     }
+ }
++int plat_ble_recal(void)
++{
++    if (ble_nosave)
++        return -1;
++    ble_recals++;
++    return 0;
++}
+ #if FM1B_BT_AUDIO
+ /* Bluetooth audio (FM1B_BT_AUDIO): a stand-in for the A2DP source. The devices around are the script's ("bta add NAME",
+  * "bta drop NAME": it leaves, a link to it is lost); a scan lists them after 1 s, a connect streams 0.3 s later (one
+@@ -2443,6 +2452,8 @@ static int expect(const char *what, const char *val)
+         got = (int)plat_midi_out_room(what[8] ? TO_BLE_DEV : TO_BLE_HOST);
+     else if (!strcmp(what, "ble"))
+         got = ble_state;
++    else if (!strcmp(what, "ble_recals"))           /* plat_ble_recal: how often the calibration was forgotten */
++        got = ble_recals;
+     else if (!strcmp(what, "ble_dev"))              /* the Bluetooth MIDI device: BLE_DEV_* (4 connected) */
+         got = bdev_state;
+ #ifdef APP_CPU_KHZ
+@@ -2876,6 +2887,13 @@ int main(int argc, char **argv)
+             } else if (!strcmp(a, "disconnect")) {
+                 ble_conn = ble_link = 0;
+                 ble_say("disconnected: reason 13");
++            } else if (!strcmp(a, "crashed") || !strcmp(a, "stuck")) {   /* not started, as at the boot after a
++                                                                          * crash; stuck: its next start never ends */
++                ble_conn = ble_link = 0;
++                ble_state = BLE_OFF;
++                ble_stuck = a[0] == 's';
++            } else if (!strcmp(a, "nosave") || !strcmp(a, "save")) {
++                ble_nosave = a[0] == 'n';
+             } else {
+                 printf("line %d: ble %s: the stack is not ready\n", lineno, a);
+                 fails++;
+diff --git a/include/plat.h b/include/plat.h
+index 5c6718b..f34456a 100644
+--- a/include/plat.h
++++ b/include/plat.h
+@@ -244,6 +244,11 @@ void app_ble_device_keys(const struct plat_ble_keys *k);
+  * on starts it (or advertises again). Whether it starts at power-on: APP_BLE_AT_BOOT (app.h, e.g. a saved setting;
+  * default 1) */
+ void plat_ble_enable(int on);
++/* Forget the radio's kept calibration (JieLi's stack measures it at the first start and keeps it in OBJ_BLE), so the
++ * next start of Bluetooth measures it again: at the next power-on, or plat_ble_start when Bluetooth is off and never
++ * started. The address and the pairings stay. Main loop (a flash write). 0 = forgotten, or none was kept (the own
++ * stack: always, it calibrates at every start); negative = not saved, nothing changed */
++int plat_ble_recal(void);
+ /* What Bluetooth keeps (the own stack, ble_stack = "own"), by default in the app's store object OBJ_BLE. An app that
+  * keeps it in its own saved data instead (a settings record it has, with these fields at its own places) defines
+  * APP_BLE_STORE in app.h and gives the two calls below; it then needs no OBJ_BLE. app_ble_load: at Bluetooth's start

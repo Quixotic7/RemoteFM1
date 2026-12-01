@@ -46,7 +46,7 @@ SA_TESTS="firmware/tests/standalone_cc.txt firmware/tests/standalone_loop.txt fi
 echo "== the app in fm1-base's host simulator: USB SysEx, bulk, Bluetooth, the update's SysEx beside (firmware/tests)"
 env -u CC ./build.sh --host >/dev/null
 sim "$SIM/remotefm1_host" firmware/tests/session.txt firmware/tests/bulk_ota.txt firmware/tests/ble.txt \
-    firmware/tests/hold.txt firmware/tests/sa_bench.txt firmware/tests/standalone.txt firmware/tests/standalone_ble.txt firmware/tests/trs.txt firmware/tests/usb_host_ble.txt firmware/tests/ble_audio.txt \
+    firmware/tests/hold.txt firmware/tests/sa_bench.txt firmware/tests/standalone.txt firmware/tests/standalone_ble.txt firmware/tests/standalone_bt.txt firmware/tests/trs.txt firmware/tests/usb_host_ble.txt firmware/tests/ble_audio.txt \
     $SA_TESTS
 if grep -q "SA_ROM_NBANKS 8u" firmware/build/gen/dx7_rom.h; then
     sim "$SIM/remotefm1_host" firmware/tests/standalone_rom.txt
@@ -138,6 +138,15 @@ open("build/host/le_midi_part.c", "w").write(src[src.index("/* ---- MIDI in:"):s
 EOF
 $TCC $SAN -o "$H/ble_sysex_test" tests/ble_sysex_test.c
 "$H/ble_sysex_test"
+echo "== the radio's kept calibration forgotten (ble/shim/misc.c shim_cal_forget: patches/fm1-base/0013)"
+python3 - <<'EOF'
+src = open("build/fm1-base/ble/shim/misc.c").read()
+a = src[src.index("/* item id -> bytes, all in one flash object"):src.index("/* ---------------------------------------------------------------- calibration --- */")]
+b = src[src.index("/* plat_ble_recal: the kept trim's record out"):src.index("int bt_event_notify(")]
+open("build/host/ble_cal_part.c", "w").write(a + "#define VM_WIFI_RF_INIT_INFO 187\n" + b)
+EOF
+$TCC $SAN -o "$H/ble_cal_test" tests/ble_cal_test.c
+"$H/ble_cal_test"
 echo "== tools/fm1_install.py: packages, identities (M-VAVE's V15 / V16 too when found: V15_PKG, V16_PKG)"
 python3 tests/install_test.py
 if [ -f /opt/homebrew/include/libusb-1.0/libusb.h ]; then

@@ -891,15 +891,61 @@ static void sa_paint_scale(void)
 /* "Big options like ChoralRoot" (the owner, 2026-10-30): one setting big in the middle, its value bigger in its
  * colour, the value's place among its choices as stripes, the rows before and after peeking dim above and below, where
  * the row is on the right. SELECT the row, KN1 the value. */
-static const char *const SA_SET_LAB[10 + FM1B_WIFI] = {"SCREEN", "KNOBS", "CC CHANNEL", "KEY CHANNEL", "KEYS",
-                                                       "OCT KEYS", "SCALE SHORTCUTS", "KNOB LEDS", "VELOCITY",
-                                                       "USB HOST",
+static const char *const SA_SET_LAB[SA_SET_SLOTS] = {"SCREEN", "KNOBS", "CC CHANNEL", "KEY CHANNEL", "KEYS",
+                                                    "OCT KEYS", "SCALE SHORTCUTS", "KNOB LEDS", "VELOCITY",
+                                                    [SA_SET_USBH] = "USB HOST",
 #if FM1B_WIFI
-                                                       "WI-FI"
+                                                    [SA_SET_WIFI] = "WI-FI",
+#endif
+#if FM1B_BLE
+                                                    [SA_SET_BT] = "BLUETOOTH",
 #endif
 };
 #if FM1B_WIFI
 #include "sa_wifi_draw.c"
+#endif
+#if FM1B_BLE
+/* the BLUETOOTH row (sa_bt.c): its state big, four stripes for how far it got (a light running along them while it
+ * starts), under it the name it advertises or what there is to do, and OCT- / OCT+ at the bottom */
+enum { SBT_V_OFF, SBT_V_STARTING, SBT_V_RESTARTING, SBT_V_READY, SBT_V_LINKED, SBT_V_CONNECTED, SBT_V_STUCK,
+       SBT_V_FAILED };
+enum { SBT_L_NAME, SBT_L_POWER, SBT_L_RESTART, SBT_L_BUSY, SBT_L_NOSAVE };
+static void sa_ui_snap_bt(void)
+{
+    int st = plat_ble_state();
+    ui.bt_armed = sbt.armed;
+    ui.bt_st = sbt.wait ? SBT_V_RESTARTING :
+               st == BLE_STARTING ? (sa_bt_stuck() ? SBT_V_STUCK : SBT_V_STARTING) :
+               st == BLE_FAILED ? SBT_V_FAILED : st != BLE_READY ? SBT_V_OFF :
+               plat_ble_connected() ? SBT_V_CONNECTED : plat_ble_linked() ? SBT_V_LINKED : SBT_V_READY;
+    ui.bt_line = sbt.say == SBT_SAY_BUSY ? SBT_L_BUSY : sbt.say == SBT_SAY_NOSAVE ? SBT_L_NOSAVE :
+                 ui.bt_st == SBT_V_STUCK || ui.bt_st == SBT_V_FAILED ? SBT_L_POWER :
+                 sbt.recal ? (ui.bt_st == SBT_V_OFF ? SBT_L_RESTART : SBT_L_POWER) : SBT_L_NAME;
+    plat_ble_name(ui.bt_name);
+}
+static void sa_paint_set_bt(uint16_t c)
+{
+    static const char *const V[] = {"OFF", "STARTING", "RESTARTING", "READY", "LINKED", "CONNECTED", "STUCK",
+                                    "FAILED"};
+    static const uint8_t LIT[] = {0, 0, 0, 2, 3, 4, 0, 0};
+    static const char *const L[] = {0, "POWER OFF + ON", "NOW RESTART", "BUSY", "NOT SAVED"};
+    int run = ui.bt_st == SBT_V_STARTING || ui.bt_st == SBT_V_RESTARTING;
+    uint16_t vc = run || LIT[ui.bt_st] ? c : UC(A1);
+    const char *v = V[ui.bt_st], *l = ui.bt_line ? L[ui.bt_line] : ui.bt_name;
+    int32_t n, i, w;
+    for (n = 4; n > 1 && sg_text_w(v, n) > 210; n--)
+        ;
+    sg_text_sh((SG_W - sg_text_w(v, n)) / 2, 104 + (4 - n) * 5, n, v, vc, n > 1 ? 4 : 2, UC(SHADOW));
+    for (n = 2; n > 1 && sg_text_w(l, n) > 214; n--)
+        ;
+    sg_text_c(154, n, l, ui.bt_line ? UC(A1) : UC(INK));
+    for (i = 0; i < 4; i++)
+        sg_rect(20 + i * 51, 184, 47, 8,
+                (run ? (uint32_t)i == ui.now / 150u % 4u : i < (int32_t)LIT[ui.bt_st]) ? c : UC(D5));
+    w = sg_chip_text(8, 210, 0, 22, 6, "OCT- RESTART", UC(PANEL), UC(INK));
+    sg_chip_text(8 + w + 6, 210, SG_W - 22 - w, 22, 0, ui.bt_armed ? "OCT+ AGAIN" : "OCT+ RECALIBRATE",
+                 ui.bt_armed ? UC(A1) : UC(PANEL), ui.bt_armed ? UC(ON) : UC(INK));
+}
 #endif
 static const char *sa_usbh_txt(void)          /* USB HOST's row: what is on the port */
 {
@@ -930,10 +976,13 @@ static uint32_t sa_set_val(uint32_t i, char *num, const char **v)   /* row i's v
 
 static void sa_paint_settings(void)
 {
-    static const uint8_t COL[10 + FM1B_WIFI] = {SA_TK_A5, SA_TK_A1, SA_TK_A3, SA_TK_A4, SA_TK_A2, SA_TK_A5, SA_TK_A1,
-                                                SA_TK_A3, SA_TK_A4, SA_TK_A2,
+    static const uint8_t COL[SA_SET_SLOTS] = {SA_TK_A5, SA_TK_A1, SA_TK_A3, SA_TK_A4, SA_TK_A2, SA_TK_A5, SA_TK_A1,
+                                              SA_TK_A3, SA_TK_A4, [SA_SET_USBH] = SA_TK_A2,
 #if FM1B_WIFI
-                                                SA_TK_A5
+                                              [SA_SET_WIFI] = SA_TK_A5,
+#endif
+#if FM1B_BLE
+                                              [SA_SET_BT] = SA_TK_A5,
 #endif
     };
     int32_t f = ui.mfocus < SA_NSET ? ui.mfocus : 0, n, i, w, nv, cur, sw, x0;
@@ -952,6 +1001,11 @@ static void sa_paint_settings(void)
         sa_paint_set_wifi(c);                /* (its value, its stripes, the arrow in: sa_wifi_draw.c) */
     else
 #endif
+#if FM1B_BLE
+    if (f == (int32_t)SA_SET_BT)
+        sa_paint_set_bt(c);                  /* (its state, its name, its two buttons) */
+    else
+#endif
     {
         nv = (int32_t)sa_set_val((uint32_t)f, num, &v);
         for (n = 5; n > 1 && sg_text_w(v, n) > 214; n--)   /* (scale 1: a USB device's long name) */
@@ -968,6 +1022,10 @@ static void sa_paint_settings(void)
         sg_text_c(182, 2, SA_SET_LAB[f + 1], UC(PANEL));
     for (i = 0; i < (int32_t)SA_NSET; i++)   /* where the row is: a dot each, on the right */
         sg_rect(228, 66 + 12 * i, 6, 8, i == f ? c : UC(PANEL));
+#if FM1B_BLE
+    if (f == (int32_t)SA_SET_BT)
+        return;                              /* (OCT- and OCT+ are there) */
+#endif
     w = sg_text_w("GLO + FX FOR REMOTE", 1) + 16;
     sg_chip_text((SG_W - w) / 2, 210, w, 22, 7, "GLO + FX FOR REMOTE", UC(PANEL), UC(INK));
 }
@@ -1002,6 +1060,9 @@ static void sa_ui_snap_more(void)
     ui.set[SA_SET_USBH] = sa.usbh;
 #if FM1B_WIFI
     sa_ui_snap_wifi();
+#endif
+#if FM1B_BLE
+    sa_ui_snap_bt();
 #endif
     ui.usbh_st = (uint8_t)plat_usb_host_state();
     ui.usbh_said = sa.usbh_said;
