@@ -133,6 +133,57 @@ for (const fig of $$(".km")) {
   });
 }
 
+// the contents: the place being read is marked, and kept in sight in its list; the header's Contents button opens a copy
+// of it over the page (without this script the button goes to the one under the title)
+{
+  const toc = document.getElementById("toc"), btn = document.querySelector(".toc-btn");
+  const pop = toc.cloneNode(true);
+  pop.id = "toc-pop"; pop.classList.add("toc-pop"); pop.hidden = true;
+  btn.parentElement.append(pop);
+  btn.setAttribute("role", "button");
+  btn.setAttribute("aria-controls", pop.id);
+  const open = (on, focus) => {
+    pop.hidden = !on;
+    btn.setAttribute("aria-expanded", String(on));
+    if (on) keep(pop); else if (focus) btn.focus({ preventScroll: true });
+  };
+  const lists = [toc, pop].map((nav) => $$("a", nav));
+  const marks = lists[0].map((a) => document.getElementById(a.hash.slice(1)));
+  // in a list that scrolls by itself only: the page is the reader's
+  const keep = (nav) => {
+    const a = nav.querySelector(".here");
+    if (!a || nav.scrollHeight <= nav.clientHeight) return;
+    const r = a.getBoundingClientRect(), n = nav.getBoundingClientRect();
+    if (r.top < n.top + 30 || r.bottom > n.bottom - 30) nav.scrollTop += r.top - n.top - n.height / 3;
+  };
+  let here = -1, due = 0;
+  const look = () => {
+    due = 0;
+    let k = -1;
+    const line = Math.min(160, innerHeight / 3);
+    marks.forEach((e, i) => { if (e && e.getBoundingClientRect().top <= line) k = i; });
+    if (scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 2) k = marks.length - 1;
+    if (k === here) return;
+    here = k;
+    for (const l of lists) l.forEach((a, i) => {
+      a.classList.toggle("here", i === k);
+      if (i === k) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current");
+    });
+    keep(toc);
+    if (!pop.hidden) keep(pop);
+  };
+  const soon = () => { if (!due) due = requestAnimationFrame(look); };
+  addEventListener("scroll", soon, { passive: true });
+  addEventListener("resize", soon);
+  open(false);
+  look();
+  btn.addEventListener("click", (e) => { e.preventDefault(); open(pop.hidden); });
+  btn.addEventListener("keydown", (e) => { if (e.key === " ") { e.preventDefault(); open(pop.hidden); } });
+  pop.addEventListener("click", (e) => { if (e.target.closest("a")) open(false); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !pop.hidden) open(false, true); });
+  addEventListener("pointerdown", (e) => { if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) open(false); });
+}
+
 // a link straight to a keymap (#km-session): the pixel font arrives after the first layout and the text above the
 // keymap gets shorter, so the browser's jump lands past it. Go there again once the fonts are in, unless the reader
 // has already scrolled by hand.

@@ -8,7 +8,7 @@
 
 /* ---- what is new: a panel a release, its items in columns */
 .news { display: grid; gap: 30px; }
-.rel { padding: 26px 18px 8px; }
+.rel { padding: 26px 18px 8px; scroll-margin-top: 14px; }
 .rel-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 28px; }
 .rel-items li { padding: 12px 0 10px; border-top: var(--line); }
 .rel-items li:first-child { border-top: 0; }
@@ -46,11 +46,10 @@
 kbd { display: inline-block; border-radius: 3px; white-space: nowrap; }
 
 /* ---- the keymaps */
-.km-index { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 26px; }
-.km-index a { font: 400 19px/1 var(--px); color: var(--wh); text-decoration: none; border: var(--line); border-radius: 5px; padding: 7px 10px 5px; }
-.km-index a:hover { background: var(--wh); color: var(--bk); }
+.km-group { display: flex; align-items: center; gap: 14px; font: 400 32px/1 var(--px); margin: 8px 0 26px; scroll-margin-top: 14px; }
+.km-group::after { content: ""; flex: 1; height: 8px; background: var(--dots); }
 .km { margin: 0 0 40px; padding: 26px 14px 10px; display: grid; gap: 14px; scroll-margin-top: 14px; }
-.km-head h3 { font: 400 38px/1 var(--px); margin-bottom: 4px; }
+.km-head h4 { margin: 0; font: 400 38px/1 var(--px); margin-bottom: 4px; }
 .km-head p { margin: 0; color: #dcdcdc; font-size: 15px; }
 .km-dev { position: sticky; top: 48px; z-index: 2; background: var(--bk); padding: 12px 0 10px; }
 .km-keys { list-style: none; margin: 0; padding: 0; }
@@ -90,6 +89,48 @@ kbd { display: inline-block; border-radius: 3px; white-space: nowrap; }
 .km-move .m-track.hl { border-color: var(--hc); }
 .km-move .m-track.hl::after { background: var(--hc); border-color: var(--hc); left: 26%; right: 26%; top: 10%; bottom: 10%; }
 .km-move .m-oled b { font-size: 2.3cqw; }
-.km-move .m-oled small { font-size: 1.15cqw; }
+.km-move .m-oled small { font-size: .95cqw; letter-spacing: 0; white-space: nowrap; }
 .km-badge { z-index: 3; transform: translate(-50%, -62%); min-width: 1.5em; padding: .1em .22em 0; text-align: center; pointer-events: none;
   font: 400 max(14px, 2.5cqw)/1 var(--px); background: var(--hc); color: var(--bk); border: 1.5px solid var(--bk); border-radius: 3px; }
+
+/* ---- the contents: on a narrow screen under the title, and over the page from the header's Contents button; from
+   1280 px beside the page, always there. The place you are reading is inverted */
+.toc { border: var(--frame); border-radius: var(--rad); padding: 16px 16px 8px; margin: 26px 0 0; }
+.toc-t { font: 400 30px/1 var(--px); margin: 0 0 12px; }
+.toc ul, .toc ol { list-style: none; margin: 0; padding: 0; }
+.toc-list { display: grid; gap: 4px 28px; }
+.toc-list > li { padding-bottom: 8px; }
+.toc a { display: block; color: var(--wh); text-decoration: none; padding: 6px 8px 5px; border-radius: 3px; font: 400 20px/1 var(--px); overflow-wrap: anywhere; }
+.toc li li a { border-left: 2px solid #555; border-radius: 0 3px 3px 0; }
+.toc .toc-h { font-size: 24px; }
+.toc .toc-s { color: var(--led-b); }
+.toc a:hover { background: var(--bk) var(--dots); }
+.toc a.here { background: var(--wh); color: var(--bk); border-color: var(--led-b); }
+.toc a:focus-visible, .toc-btn:focus-visible { outline: 2px solid var(--led-b); outline-offset: 1px; }
+.toc-btn { margin-left: auto; color: var(--bk); background: var(--wh); border: var(--line); font: 400 20px/1 var(--px); text-decoration: none; padding: 5px 8px 3px; white-space: nowrap; }
+.toc-btn + .back { margin-left: 0; white-space: nowrap; }
+.toc-pop { position: fixed; z-index: 9; top: 49px; left: 0; right: 0; max-height: calc(100vh - 49px); max-height: calc(100dvh - 49px); overflow-y: auto; overscroll-behavior: contain;
+  margin: 0; border: 0; border-bottom: var(--frame); border-radius: 0; background: var(--bk); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.toc-pop[hidden] { display: none; }
+@media (max-width: 599px) {
+  .toc li ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .toc a { padding: 11px 8px 9px; }
+  .toc-list > li { padding-bottom: 4px; }
+}
+@media (max-width: 459px) { .toc-btn + .back { display: none; } }   /* (the brand goes there too) */
+@media (min-width: 600px) { .toc-list { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 900px) { .nav + .toc-btn { margin-left: 8px; } .toc-list { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 1280px) {
+  .toc-btn, .toc-pop { display: none; }
+  .nav { margin-left: auto; }
+  .toc-btn + .back { margin-left: 8px; }
+  .guide { max-width: 1440px; padding: 0 24px; display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 0 36px; align-items: start; }
+  .guide > .ghero { grid-column: 2; }
+  .gbody { grid-column: 2; min-width: 0; }
+  .guide > .toc { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow-y: auto;
+    overscroll-behavior: contain; margin: 40px 0 24px; padding: 14px 10px 4px; scrollbar-width: thin; scrollbar-color: #777 var(--bk); }
+  .toc-list { grid-template-columns: 1fr; gap: 0; }
+  .toc a { font-size: 18px; padding: 3px 8px 2px; }
+  .toc .toc-h { font-size: 21px; }
+  .toc-list > li { padding-bottom: 2px; }
+}
