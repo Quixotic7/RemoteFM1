@@ -378,7 +378,8 @@ if (fwDir) {
   const okPort = (p) => typeof p === "string" && p.length > 0 && p.length <= 64 && !/[\u0000-\u001f]/.test(p);
   const sitePorts = JSON.parse(readFileSync(join(SITE, "data", "fw-catalog.json"), "utf8")).ports || {};
   const none = new Set(Object.keys(editors).filter((id) => editors[id] === null));   // "editors": { id: null }: no editor at all
-  let ports = 0, filled = 0;
+  let ports = 0, filled = 0, cards = 0;
+  const FW_CARD_BASE = "https://raw.githubusercontent.com/Quixotic7/RemoteFM1FW/main/catalog/";   // (fw-browser.js FW_CATALOG)
   for (const f of firmwares) {
     if (none.has(f.id)) { f.editor = null; delete f.liveEditor; }
     else if (!f.editor && editors[f.id]) f.editor = editors[f.id];
@@ -386,13 +387,19 @@ if (fwDir) {
     const m = fwMeta[f.id];
     if (!m) continue;
     if (okPort(m.port)) { f.port = m.port; ports++; }
+    // RemoteFM1FW's card picture as the entry's own: fw-browser.js reads the card map first, but keeps it for 6 hours
+    // (fwb.images.v2), so a firmware added since a browser's last fetch would show no picture until then
+    if (!f.image && typeof m.image === "string" && /^images\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g)$/.test(m.image)) {
+      f.image = FW_CARD_BASE + m.image;
+      cards++;
+    }
     if (none.has(f.id)) continue;
     if (!f.editor && okUrl(m.editor)) { f.editor = m.editor; filled++; }
     // (another page than the Hub's: RemoteFM1FW's, checked, is the one the Editor panel loads live; Skiff's Hub link
     // is the door to its installer)
     else if (okUrl(m.editor) && m.editor !== f.editor) f.liveEditor = m.editor;
   }
-  if (Object.keys(fwMeta).length) console.log(`build_catalog: RemoteFM1FW's catalog: ${filled} editors filled in, ${ports} ports`);
+  if (Object.keys(fwMeta).length) console.log(`build_catalog: RemoteFM1FW's catalog: ${filled} editors filled in, ${ports} ports, ${cards} card pictures`);
   const byRepo = new Map();
   for (const f of firmwares) if (f.editor && f.repo && !byRepo.has(f.repo.toLowerCase())) byRepo.set(f.repo.toLowerCase(), f.editor);
   for (const f of firmwares) if (!f.editor && !none.has(f.id) && f.repo && byRepo.has(f.repo.toLowerCase())) f.editor = byRepo.get(f.repo.toLowerCase());
