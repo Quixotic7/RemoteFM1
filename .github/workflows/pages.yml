@@ -4,7 +4,7 @@
 # Actions. Until then the deploy job fails harmlessly; this file enables nothing.
 #
 # The published tree (what web/site/tools/build_catalog.mjs --layout pages expects):
-#   index.html css/ js/ worklet/ mock/ fonts/ catalog.json      the player (web/site)
+#   index.html css/ js/ worklet/ mock/ fonts/ catalog.json      the player (web/site); img/tiles/: its own tile pictures
 #   engines/native/engine.js + <core>.wasm                       W1 (needs the FM1VST submodule at web/vendor/FM1VST)
 #   engines/emu/engine.js catalog.mjs fm1_web.wasm LICENSE-fm1-emu.txt   W2 (needs web/vendor/fm1-emu)
 #   engines/rfm1/engine.js, engines/common/shared.js              the .rfm1 engine (the visitor's own files), and the
@@ -213,7 +213,7 @@ jobs:
           # SHA256SUMS, into web/site/fw/rfm1/ (never committed); copied with fw/ below. A failure: the site without them
           fwcat=()
           if node web/site/tools/fetch_fw_catalog.mjs; then fwcat=(--fw-catalog web/site/fw/rfm1); else echo "::warning title=RemoteFM1FW::the .rfm1 catalog was not fetched; the site lists the Hub's and its own"; fi
-          cp -R web/site/index.html web/site/css web/site/js web/site/worklet web/site/mock web/site/fonts web/site/native web/site/fw web/site/move _site/
+          cp -R web/site/index.html web/site/css web/site/js web/site/worklet web/site/mock web/site/fonts web/site/img web/site/native web/site/fw web/site/move _site/
           # the Ableton Move's wasm wrapper and sequencer clock: rfm1cs-abletonmove's own files over js/'s re-exports
           # (those point into web/vendor/, which is not published)
           cp web/vendor/rfm1cs-abletonmove/web/move-core.js web/vendor/rfm1cs-abletonmove/web/move-seq.js _site/js/

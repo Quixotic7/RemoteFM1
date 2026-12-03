@@ -3,7 +3,7 @@
 // carried to a new version), the emulated CPU clock, the browser's engine filter, the panel's orders (label / role -> matrix), the worklet host's panel merge
 // (taps), the computer-key map, the mock engine against web/engine/API.md, the OMX-27's REMOTE mode and the Ableton Move.
 //   node web/site/test.mjs
-import { readFileSync, existsSync, unlinkSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -610,6 +610,41 @@ if (!existsSync(new URL("remotefm1.mjs", BUILT)) || !existsSync(new URL("fakeuni
   const end = (id) => (m.get(id) || "").split("/").pop();
   ok(end("chord_run") === "chord_run.webp" && end("chordrun") === "chord_run.webp" && end("ab") === "ab.png" && end("a_b") === "a_b.png" && !m.has("none"),
      "tiles: a card's picture found under its id and without its _; a card with that very id first");
+}
+// ---- the tiles' own pictures (live.js hubCard, build_catalog.mjs data/tile-pictures.json): the Hub's card, else the
+// site's emulator screenshot; the live merge takes a card the Hub has now and keeps the snapshot's picture otherwise
+{
+  const L = await import("./js/live.js"), G = await import("./tools/site_guard.mjs");
+  const h = { id: "x", name: "X", version: "1", pkg: "fw/x-1.fwsc", sha256: "a".repeat(64), what: "A synth." };
+  const withCard = L.siteEntry({ ...h, card: "fw/cards/x-1234abcd.w640.webp" }), bare = L.siteEntry(h);
+  ok(withCard.image === "https://thefirmwarehub.com/fw/cards/x-1234abcd.w640.webp" && !("image" in bare)
+     && L.hubCard({ card: "http://elsewhere.example/x.png" }) === null && L.hubCard({ card: 3 }) === null,
+     "tile pictures: the Hub's card as a full https URL; none without one");
+  const snap = { firmwares: [{ ...bare, image: "img/tiles/x.png" }, { ...bare, id: "y", name: "Y", image: "https://thefirmwarehub.com/fw/cards/y-old.webp" }] };
+  const m = L.mergeLive(snap, { firmwares: [h, { ...h, id: "y", card: "fw/cards/y-new.webp" }, { ...h, id: "z", card: "fw/cards/z.webp" }] });
+  const img = (id) => m.firmwares.find((f) => f.id === id).image;
+  ok(img("x") === "img/tiles/x.png" && img("y") === "https://thefirmwarehub.com/fw/cards/y-new.webp" && img("z") === "https://thefirmwarehub.com/fw/cards/z.webp",
+     "tile pictures: live merge keeps the site's screenshot, takes the Hub's newer card, a new firmware's card");
+  const tp = JSON.parse(readFileSync(new URL("./data/tile-pictures.json", import.meta.url), "utf8")).firmwares;
+  const bad = Object.entries(tp).filter(([id, t]) => {
+    if (t.file !== `img/tiles/${id}.png`) return true;
+    const b = readFileSync(new URL(t.file, import.meta.url));
+    return b.readUInt32BE(0) !== 0x89504e47 || b.readUInt32BE(16) !== 240 || b.readUInt32BE(20) !== 240 || b.length > 1 << 20 || !/^[0-9a-f]{64}$/.test(t.sha256);
+  });
+  ok(Object.keys(tp).length >= 66 && !bad.length, `tile pictures: data/tile-pictures.json's files are there, 240 x 240 PNGs under 1 MiB${bad.length ? ` (not: ${bad.map(([id]) => id).join(", ")})` : ""}`);
+  const tmp = join(tmpdir(), `catalog-tiles-${process.pid}.json`), hubFile = join(tmpdir(), `hub-tiles-${process.pid}.json`);
+  const hs = JSON.parse(readFileSync(new URL("./data/hub-catalog.snapshot.json", import.meta.url), "utf8"));
+  const [a, b] = Object.keys(tp);
+  hs.firmwares.push({ ...h, id: a, name: a }, { ...h, id: b, name: b, card: "fw/cards/b.webp" });
+  writeFileSync(hubFile, JSON.stringify(hs));
+  execFileSync(process.execPath, [fileURLToPath(new URL("./tools/build_catalog.mjs", import.meta.url)), "--layout", "pages", "--hub", hubFile, "--out", tmp], { stdio: "ignore" });
+  const bc = JSON.parse(readFileSync(tmp, "utf8")).firmwares;
+  unlinkSync(tmp); unlinkSync(hubFile);
+  ok(bc.find((f) => f.id === a).image === tp[a].file && bc.find((f) => f.id === b).image === "https://thefirmwarehub.com/fw/cards/b.webp",
+     "tile pictures: build_catalog gives the site's screenshot where the Hub has no card, the card where it has one");
+  const gw = (has) => G.guardSite({ catalog: { firmwares: bc }, has, expected: [], managers: { managers: [] } }).warnings.filter((w) => /tile picture/.test(w));
+  ok(!gw(() => true).length && gw((p) => !p.startsWith("img/tiles/")).length === bc.filter((f) => /^img\/tiles\//.test(f.image || "")).length,
+     "tile pictures: the deploy guard warns about a screenshot the site lacks (a Hub card is not checked)");
 }
 
 // ---- the running firmware's source link (live.js sourceOf): the version that runs, for every kind of firmware

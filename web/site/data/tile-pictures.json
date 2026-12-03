@@ -1,0 +1,402 @@
+{
+ "about": "The site's own tile pictures for Hub firmwares whose authors gave the Hub no card: the firmware's screen in fm1-emu (web/engines/emu), 240 x 240, from the Hub's package at that version and SHA-256. build_catalog.mjs uses one only where the Hub has no card.",
+ "captured": "2026-12-03",
+ "firmwares": {
+  "386dx": {
+   "file": "img/tiles/386dx.png",
+   "version": "2.0",
+   "sha256": "2ba90c24c0586c7519bc524113a9727e43fec60dd3314ddc245179833871e059",
+   "at": "6 s after power-on"
+  },
+  "b1": {
+   "file": "img/tiles/b1.png",
+   "version": "5.9",
+   "sha256": "a7634e1b1764b037dc9609da4e0803f261e31d8bbaa2fcf8ab9663a28b7ce492",
+   "at": "3 s after power-on"
+  },
+  "beetleblue": {
+   "file": "img/tiles/beetleblue.png",
+   "version": "1.4.0",
+   "sha256": "59399977c4a2d21771d1940820004c9010fa0c4d19005759e821e2965d453d74",
+   "at": "1.5 s after power-on"
+  },
+  "bigorna": {
+   "file": "img/tiles/bigorna.png",
+   "version": "2026.11.26",
+   "sha256": "aaa7a424cb7ae6c8f1cd37b446bae80df1d9ef22caccaa78be905e2b591f5d3c",
+   "at": "3 s after power-on"
+  },
+  "bunker": {
+   "file": "img/tiles/bunker.png",
+   "version": "1.0.0",
+   "sha256": "db0b50d0ae9c3bfccee76e3b93de09fffa55389169278a0c5899dad9c79e6bb8",
+   "at": "3 s after power-on"
+  },
+  "carnac": {
+   "file": "img/tiles/carnac.png",
+   "version": "0.9.6",
+   "sha256": "6d81a8d1186fecc8c4e8be082c163f5cc3d2a3286b70f66e42b4b941e604f1b2",
+   "at": "3 s after power-on"
+  },
+  "chord": {
+   "file": "img/tiles/chord.png",
+   "version": "0.3",
+   "sha256": "e2d06d0bfd4cd93bb0913494496a526775cb4661a3f2973818c4dd696807d145",
+   "at": "3 s after power-on"
+  },
+  "cs1": {
+   "file": "img/tiles/cs1.png",
+   "version": "2026.10.22",
+   "sha256": "25179bef57f6136a36071647bbca6d6b82f718042d8ca6ccb5b13d1c9051110c",
+   "at": "3 s after power-on"
+  },
+  "cutador": {
+   "file": "img/tiles/cutador.png",
+   "version": "1.2.1",
+   "sha256": "5d4be92061cc5bf1396d3ff599ac3a1ef9ec1261afe003b74e32f4298307f614",
+   "at": "6 s after power-on"
+  },
+  "demake": {
+   "file": "img/tiles/demake.png",
+   "version": "0.4.25",
+   "sha256": "426b322abb001271eab63787463884395c73641be35830f6f3ac630bf0b3bd48",
+   "at": "6 s after power-on"
+  },
+  "dinghy": {
+   "file": "img/tiles/dinghy.png",
+   "version": "0.6.1",
+   "sha256": "3850a141d3d7d21c360dc763c0da1dff1fd4f46d3b03d737e86386799872d81c",
+   "at": "3 s after power-on"
+  },
+  "emb": {
+   "file": "img/tiles/emb.png",
+   "version": "1.5.2",
+   "sha256": "4316a6e114912952ed70e1b230b0fc199b353f1fa0bc5c8c04ebb4bcd4801b57",
+   "at": "6 s after power-on"
+  },
+  "estampie": {
+   "file": "img/tiles/estampie.png",
+   "version": "0.4.0",
+   "sha256": "025663c65b269b845f2c59abf6e04fcdf42cdcc9e010abbe8c0a26cdaa2dcceb",
+   "at": "3 s after power-on"
+  },
+  "fart": {
+   "file": "img/tiles/fart.png",
+   "version": "1.1.0",
+   "sha256": "b9e380061ddc086d5c45cfa4d4e583249a9bfb45869e1fcd6fdaf5249c7ee7e2",
+   "at": "3 s after power-on"
+  },
+  "floyd": {
+   "file": "img/tiles/floyd.png",
+   "version": "2.4",
+   "sha256": "d70301ad3e1f67a71792a2644829658a8570eceb0681ba2ac6eb41d771cc7560",
+   "at": "3 s after power-on"
+  },
+  "fm106": {
+   "file": "img/tiles/fm106.png",
+   "version": "1.02",
+   "sha256": "f3a1229b4176de901191a6ce1da2985daa7de925bedda78bae20325e47190034",
+   "at": "1.5 s after power-on"
+  },
+  "fm1dock": {
+   "file": "img/tiles/fm1dock.png",
+   "version": "1.0.1",
+   "sha256": "3c3a6afd47af11de3b654bcb3a4a1bb2ed95159835da036e8f4f7c84c00616d1",
+   "at": "3 s after power-on, C4 held"
+  },
+  "fm1gm": {
+   "file": "img/tiles/fm1gm.png",
+   "version": "1.2.0",
+   "sha256": "42187d51166f2850005aa1235ca440f40e94ec41911f71e8e75d06ce8e45f75e",
+   "at": "3 s after power-on"
+  },
+  "fm1quest": {
+   "file": "img/tiles/fm1quest.png",
+   "version": "43",
+   "sha256": "08a9d725bdb3f00aef7703e0a00f27a9f3e2e63794d47bfc1f152507a3c0f483",
+   "at": "6 s after power-on"
+  },
+  "fm1sid": {
+   "file": "img/tiles/fm1sid.png",
+   "version": "0.3",
+   "sha256": "30fbbeb839e34eb9cd06b543b9142cce3a937d6b0a221e9985412cebba324ed3",
+   "at": "6 s after power-on"
+  },
+  "fmdj": {
+   "file": "img/tiles/fmdj.png",
+   "version": "2026.10.22",
+   "sha256": "857bd4fafca1fb78ac47386b5c02ab58acd8c72ca69ce341461f188c49b68342",
+   "at": "3 s after power-on"
+  },
+  "fmel": {
+   "file": "img/tiles/fmel.png",
+   "version": "1.3",
+   "sha256": "7145b58e4ff071aff43df2178e7ed63ecd6c53dff145e2648a982c99a88d1d70",
+   "at": "3 s after power-on"
+  },
+  "fomajam": {
+   "file": "img/tiles/fomajam.png",
+   "version": "0.1.12",
+   "sha256": "b18d747f4e005f392a4071a00847268fe244d5e4e7d8bd7a359c25bd9dc3ac88",
+   "at": "3 s after power-on, PLAY"
+  },
+  "fumi": {
+   "file": "img/tiles/fumi.png",
+   "version": "1.1.1",
+   "sha256": "03979d6592791f3547e0a1992147434dfdcc0e6df3e9eee8dd6ca588dd21cac7",
+   "at": "3 s after power-on"
+  },
+  "gammawave": {
+   "file": "img/tiles/gammawave.png",
+   "version": "1.2.1-GW",
+   "sha256": "f8fae2b0191662713225608cd0191e60a18f0347748f60fad0f6327d6f81dc4b",
+   "at": "3 s after power-on"
+  },
+  "gator": {
+   "file": "img/tiles/gator.png",
+   "version": "0.6",
+   "sha256": "52bcd2428c098b373f237622a392424069219b83d87f7a5606ca91cf28430bfb",
+   "at": "3 s after power-on"
+  },
+  "golanadz": {
+   "file": "img/tiles/golanadz.png",
+   "version": "0.1.0-beta",
+   "sha256": "b93e2c911366037031e83c9a366158ca090aa2eb9c939889e9e5982dfc568ca7",
+   "at": "6 s after power-on"
+  },
+  "hera": {
+   "file": "img/tiles/hera.png",
+   "version": "1.1",
+   "sha256": "dc0153ecba3daecfe289cb59124509117701311d15717db9a326d192928a9c45",
+   "at": "3 s after power-on"
+  },
+  "hortator-bt": {
+   "file": "img/tiles/hortator-bt.png",
+   "version": "1.0.1",
+   "sha256": "3d5fc15367945576cc590dac20269b108658fd592200b9e4c3626f9b7c8aab61",
+   "at": "3 s after power-on"
+  },
+  "j6": {
+   "file": "img/tiles/j6.png",
+   "version": "1.4.0",
+   "sha256": "0bf0a53e4213e070917650294acf92c8bf83f12b2539f78aee29de9330f3de8f",
+   "at": "3 s after power-on"
+  },
+  "jam": {
+   "file": "img/tiles/jam.png",
+   "version": "1.2.0",
+   "sha256": "be3f972864fcc7a38b813991b18eac17bef3213441bac4db19dabd7a6fdb7214",
+   "at": "6 s after power-on"
+  },
+  "jangada": {
+   "file": "img/tiles/jangada.png",
+   "version": "1.0.1",
+   "sha256": "c382e334057bd107294940e456e5c1140754917ba152a1958af3aa1696333588",
+   "at": "3 s after power-on, C4 held"
+  },
+  "kawa": {
+   "file": "img/tiles/kawa.png",
+   "version": "0.9",
+   "sha256": "05bd45948f591159780c025d637aa04629501ceb93b4d00e86a56ad3cc6dc1b4",
+   "at": "1.5 s after power-on"
+  },
+  "keystepone": {
+   "file": "img/tiles/keystepone.png",
+   "version": "0.5.42",
+   "sha256": "9de60f29818022dd72cd2c098b91c9d27427bd8898682cf0c30863fc5754569b",
+   "at": "3 s after power-on"
+  },
+  "kittenrack": {
+   "file": "img/tiles/kittenrack.png",
+   "version": "1.5.0",
+   "sha256": "3ef77c39ec5d720d17b021fb936e73bef33dcb65560ae3e0e78e05eb5c1c261d",
+   "at": "12 s after power-on"
+  },
+  "kubyzbreaker": {
+   "file": "img/tiles/kubyzbreaker.png",
+   "version": "1.0.4",
+   "sha256": "86856ab3768a55f1d3abfe3c4859643f0a7074a6e29e9a123c1f0e3598cdef9e",
+   "at": "3 s after power-on"
+  },
+  "loomfm1": {
+   "file": "img/tiles/loomfm1.png",
+   "version": "0.1.0",
+   "sha256": "bbb5ba438d62e947158c614b18ac37264a64a472a077d57eb271acb60f6f47af",
+   "at": "1.5 s after power-on"
+  },
+  "luxr": {
+   "file": "img/tiles/luxr.png",
+   "version": "2026.11.02",
+   "sha256": "46e6c949c483db5f2ea5f5040975004e954d7f8e22e29996f63e1b50c7f2a365",
+   "at": "3 s after power-on"
+  },
+  "maku": {
+   "file": "img/tiles/maku.png",
+   "version": "1.0",
+   "sha256": "b55d471fd179008511dfea032530750f0692d5be8eab263970f5c3c2162b53ea",
+   "at": "3 s after power-on"
+  },
+  "mc1": {
+   "file": "img/tiles/mc1.png",
+   "version": "1.2.0",
+   "sha256": "cb0b5454d3e459da11489f73818d4537093907aa13adee0230f3404227a701e4",
+   "at": "3 s after power-on"
+  },
+  "midimon": {
+   "file": "img/tiles/midimon.png",
+   "version": "0.5",
+   "sha256": "8d13651e14a84a68107832de5d5fa569fa1b645a051745d8f6aed9356c254159",
+   "at": "3 s after power-on"
+  },
+  "min1": {
+   "file": "img/tiles/min1.png",
+   "version": "0.2.1",
+   "sha256": "82715d6ee18c8b12c287d614c131a4fb37f8606d811ae23301f1cd42bd4548c3",
+   "at": "3 s after power-on"
+  },
+  "monk": {
+   "file": "img/tiles/monk.png",
+   "version": "0.10",
+   "sha256": "60b4f16be48fc3c088b626b8a5403620de2377941cc96c570c5d886eaa1165c5",
+   "at": "6 s after power-on"
+  },
+  "monohull": {
+   "file": "img/tiles/monohull.png",
+   "version": "0.2.0",
+   "sha256": "6ed6e01d76066f1e7cefae7b528822de89d62b77ca2e7470d7ce81ee0570a83c",
+   "at": "3 s after power-on"
+  },
+  "morpheus": {
+   "file": "img/tiles/morpheus.png",
+   "version": "1.0.0",
+   "sha256": "42c3c084c4effa457cb2839bd9196d39e943e4379e0b4bc69c4c2c76ef64a712",
+   "at": "3 s after power-on"
+  },
+  "mutable": {
+   "file": "img/tiles/mutable.png",
+   "version": "2.4",
+   "sha256": "0923a0e1bb05f8b0fc6111e4274be38436e37a2a66790a58d12bf60bb7a2e004",
+   "at": "12 s after power-on"
+  },
+  "nmsfm": {
+   "file": "img/tiles/nmsfm.png",
+   "version": "0.9",
+   "sha256": "3633c4ff4955ab107df2bec30919017ab40c02469d8e922f64f8b9963db623f0",
+   "at": "6 s after power-on"
+  },
+  "noizdemons": {
+   "file": "img/tiles/noizdemons.png",
+   "version": "666",
+   "sha256": "c5607f06ff33288c92be1ba24a226d9c7b4ab1643aa82ecc994462ff036cc35a",
+   "at": "1.5 s after power-on"
+  },
+  "opn1": {
+   "file": "img/tiles/opn1.png",
+   "version": "2.0.1",
+   "sha256": "629394e97c3878eb9a7ffec2338a7191c452e6c2337d04669902e6f863f75739",
+   "at": "1.5 s after power-on"
+  },
+  "polly": {
+   "file": "img/tiles/polly.png",
+   "version": "0.6.5",
+   "sha256": "10bdeb9fdb7800397167fd55d068b3e1b2ddbef6c6f4378628c1ea42b039a15b",
+   "at": "3 s after power-on"
+  },
+  "pulhra": {
+   "file": "img/tiles/pulhra.png",
+   "version": "1.5.1",
+   "sha256": "f2c1d0c5aa531f135cc8f27e33918e7efe0b464ec06dbe6d4122945104562497",
+   "at": "3 s after power-on"
+  },
+  "salt": {
+   "file": "img/tiles/salt.png",
+   "version": "0.9-salt14",
+   "sha256": "efb516a7131d12eb5c008ff9af5a380d07e82eb1040bd03990f28d1233417e28",
+   "at": "3 s after power-on, C4 held"
+  },
+  "scintilla": {
+   "file": "img/tiles/scintilla.png",
+   "version": "0.3.3",
+   "sha256": "43454d6763e3f1726a76d157ab962014f7d1a13c494aa194b3c159b671d32aa9",
+   "at": "3 s after power-on"
+  },
+  "shineon": {
+   "file": "img/tiles/shineon.png",
+   "version": "3.5.2",
+   "sha256": "456cb84a65db94db3ecdc3a6295fce9e6d25bf08c24e10721c3b973456cf21a2",
+   "at": "1.5 s after power-on"
+  },
+  "sloopbanks": {
+   "file": "img/tiles/sloopbanks.png",
+   "version": "2.5-b28-test",
+   "sha256": "a54e9d815db8502565023b11977f83da2fa9bcbdf824ee64ec67d81d601e4cd3",
+   "at": "3 s after power-on"
+  },
+  "sloopdx": {
+   "file": "img/tiles/sloopdx.png",
+   "version": "4.0.2",
+   "sha256": "286ef5db0b3c683b6a4994cce921d467a338b904b82fe34a94a200eadf48fc16",
+   "at": "1.5 s after power-on"
+  },
+  "tastywaves": {
+   "file": "img/tiles/tastywaves.png",
+   "version": "1.0.1",
+   "sha256": "b94d8e4b118ced2aa78c31a19119f5e538f58165aa8d9146a473c57e58d9dcad",
+   "at": "6 s after power-on"
+  },
+  "tribe": {
+   "file": "img/tiles/tribe.png",
+   "version": "0.3-beta",
+   "sha256": "daa953ea5c37a5612d6db6f508a86879a79214768acc79d6ae04f2e0b93b6f6b",
+   "at": "3 s after power-on"
+  },
+  "unholy": {
+   "file": "img/tiles/unholy.png",
+   "version": "0.2.3",
+   "sha256": "025bec05d71da1b106ecb05d52e165ea6592812e92209cfe2626278047f7abba",
+   "at": "3 s after power-on"
+  },
+  "vibe-link": {
+   "file": "img/tiles/vibe-link.png",
+   "version": "0.4",
+   "sha256": "c5eb6fc07ec601650cc08f4c57c50374bf70844a38495f59b508864283f26733",
+   "at": "3 s after power-on"
+  },
+  "vintagemodule": {
+   "file": "img/tiles/vintagemodule.png",
+   "version": "1.37.4",
+   "sha256": "b55767a2c17df962b9775cbdcb4b6a2c93fad0757d0b1f780687a704160ca49b",
+   "at": "1.5 s after power-on"
+  },
+  "waveloop": {
+   "file": "img/tiles/waveloop.png",
+   "version": "1.0.5.2-midi23",
+   "sha256": "e9529deb7ff626ee64b08fe06a550e39cd2a99c3cc1697bfcb65828f030cf22d",
+   "at": "3 s after power-on, C4 held"
+  },
+  "winampfm": {
+   "file": "img/tiles/winampfm.png",
+   "version": "0.12",
+   "sha256": "32a78b18132be64b83557886f9fc1c8c4419adb8932a2b8bc83bb5fb7e681b0b",
+   "at": "6 s after power-on"
+  },
+  "x0xrmx": {
+   "file": "img/tiles/x0xrmx.png",
+   "version": "1.1.0",
+   "sha256": "b343c135779c1de933d655236b14628103816036e170d65faed706aba620dcaa",
+   "at": "3 s after power-on, PLAY"
+  },
+  "zen": {
+   "file": "img/tiles/zen.png",
+   "version": "1.2",
+   "sha256": "e3c51c045b1a763b6d16d2a7e783289ee874b25790e9010c0a5a084ddb65a125",
+   "at": "3 s after power-on"
+  },
+  "zp12": {
+   "file": "img/tiles/zp12.png",
+   "version": "3.0",
+   "sha256": "3e37b14b43566baf3e0bf18e31266a504b63ec3b1e4d127e1138c5ec9ed4a386",
+   "at": "6 s after power-on"
+  }
+ }
+}
