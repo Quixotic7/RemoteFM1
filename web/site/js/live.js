@@ -214,6 +214,13 @@ export function tagOf(what) {
 }
 export const shortAuthor = (a) => String(a || "").replace(/\s*\(.*\)\s*/g, "").trim() || "unknown";
 const emuOf = (f) => ({ pkg: f.pkg ? new URL(f.pkg, HUB).href : null, sha256: f.sha256 || null, size: f.size || 0, product: f.product || null });
+// the Hub's card picture of a firmware (its "card": the author's own image from their fmhub.json, a path such as
+// "fw/cards/<id>-<hash>.w640.webp" relative to the Hub), as a full https URL; null when it has none. The tile's picture
+// (js/fw-browser.js; RemoteFM1FW's card, the owner's, still comes first)
+export function hubCard(f) {
+  if (!f || typeof f.card !== "string" || !f.card) return null;
+  try { const u = new URL(f.card, HUB); return u.protocol === "https:" ? u.href : null; } catch (_) { return null; }
+}
 
 // the site's entry for one of the Hub's firmwares (f: the Hub's own JSON). core: FM1VST's (data/cores.json) or null;
 // native: { core, version, wasm } when its native build is on the site
@@ -243,6 +250,7 @@ export function siteEntry(f, { core = null, native = null, emuSkip = {} } = {}) 
     native,
     emu: emuOf(f),
   };
+  if (hubCard(f)) e.image = hubCard(f);
   if (core && core.gated) e.nativeGated = core.gated;
   if (emuSkip[f.id]) e.emuNote = emuSkip[f.id];
   return newestWins(e);
@@ -251,7 +259,7 @@ export function siteEntry(f, { core = null, native = null, emuSkip = {} } = {}) 
 const byName = (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" });
 
 // The deployed catalog (snapshot) with the Hub's catalog (hub) over it:
-//   - a firmware on both: the Hub's version, package URL, SHA-256 and links; the snapshot's own fields otherwise
+//   - a firmware on both: the Hub's version, package URL, SHA-256, links and card picture; the snapshot's own fields otherwise
 //     (category, tag, the native core: its wasm and version). Its snapshot version is kept as .snapshot for packageFor.
 //   - a firmware only on the Hub: a new emulated entry.
 //   - a firmware that left the Hub: gone, unless it has a native core (then native only) or is RemoteFM1's own.
@@ -278,6 +286,7 @@ export function mergeLive(snapshot, hub, { emuSkip = {} } = {}) {
     const e = { ...old, version: String(h.version ?? old.version), emu, live: true,
       what: (old.ownText && old.what) || h.what || old.what,   // (ownText: the owner's, build_catalog.mjs)
       source: h.source || old.source, release: h.release || old.release, play: h.play || old.play, beta: !!h.beta };
+    if (hubCard(h)) e.image = hubCard(h);   // (the Hub's card now; else the snapshot's picture: its card, the site's own screenshot)
     if (!old.engines.includes("emu")) e.engines = [...old.engines, "emu"];
     delete e.snapshot;
     if (old.emu && old.emu.pkg && (old.emu.pkg !== emu.pkg || old.version !== e.version)) e.snapshot = { version: old.version, emu: old.emu };

@@ -8,7 +8,8 @@
 //     playing one outlined in the accent with a check; FANTASY on a Fantasy CFW's thumbnail, a heart on a favourite,
 //     UPDATE on one with a newer version, a download arrow on one not installed, a ring while it downloads
 //   - the thumbnail: RemoteFM1FW's catalog image (catalog/catalog.json's "image", the owner's screenshots, as the iOS
-//     app shows them), else the host's 64 x 64 1-bit one (the Move catalog's "thumb": drawn crisp, pixelated, in the
+//     app shows them), else the item's own image (remotefm1.com: the Hub's card, else the site's emulator screenshot),
+//     else the host's 64 x 64 1-bit one (the Move catalog's "thumb": drawn crisp, pixelated, in the
 //     theme's colours), else the firmware's name on a colour of its own (the iOS app's hue from its id). Drawn only as
 //     a tile comes near the view (IntersectionObserver), each image once per page (the bitmaps cached as data URLs)
 //   - the filters: a search field; Favourites or All (one choice; with no favourites, All shows by itself and the
@@ -223,11 +224,12 @@ export class FwBrowser {
     if (this.io) this.io.observe(t); else this.paint(t);
     return t;
   }
-  // the thumbnail, once the tile is near the view: the catalog image, else the 1-bit one, else the stand-in stays
+  // the thumbnail, once the tile is near the view: the catalog image, else the item's, else the 1-bit one, else the
+  // stand-in stays
   paint(t) {
     const f = t._item, art = t.querySelector(".fb-art");
     if (!f || !art || art.dataset.painted) return;
-    const url = f.image || this.images.get(f.id), bits = thumbBits(f.thumb);
+    const url = this.images.get(f.id) || f.image, bits = thumbBits(f.thumb);
     const put = (src, cls) => {
       const img = el("img", { class: cls, alt: "", decoding: "async", draggable: "false" });
       img.onload = () => { art.classList.add("drawn"); img.classList.add("in"); };
@@ -235,21 +237,22 @@ export class FwBrowser {
       img.src = src;
       art.append(img);
     };
-    if (url && !badImages.has(url)) { art.dataset.painted = "img"; put(url, "fb-img"); }
+    if (url && !badImages.has(url)) { art.dataset.painted = "img"; art.dataset.src = url; put(url, "fb-img"); }
     else if (bits) { art.dataset.painted = "bits"; put(this.bitsSrc(bits), "fb-img fb-bits"); }
   }
   bitsSrc(bits) {
     const cs = getComputedStyle(this.el);
     return bitsUrl(bits, cs.getPropertyValue("--fb-px").trim() || "#F3EBDC", cs.getPropertyValue("--fb-px-bg").trim() || "#141210");
   }
-  // the catalog images came: tiles drawn without one get it
+  // the catalog images came: tiles drawn without one (or with the item's own image) get it
   repaint() {
     for (const t of this.grid.children) {
-      const f = t._item, art = t.querySelector && t.querySelector(".fb-art");
-      if (!f || !art || art.dataset.painted === "img" || f.image || !this.images.get(f.id)) continue;
+      const f = t._item, art = t.querySelector && t.querySelector(".fb-art"), u = this.images.get(f && f.id);
+      if (!f || !art || !u || art.dataset.src === u) continue;
       art.querySelectorAll("img").forEach((i) => i.remove());
       art.classList.remove("drawn");
       delete art.dataset.painted;
+      delete art.dataset.src;
       if (this.io) { this.io.unobserve(t); this.io.observe(t); } else this.paint(t);
     }
   }

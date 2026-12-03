@@ -397,6 +397,21 @@ if (fwDir) {
   for (const f of firmwares) if (f.editor && f.repo && !byRepo.has(f.repo.toLowerCase())) byRepo.set(f.repo.toLowerCase(), f.editor);
   for (const f of firmwares) if (!f.editor && !none.has(f.id) && f.repo && byRepo.has(f.repo.toLowerCase())) f.editor = byRepo.get(f.repo.toLowerCase());
 }
+// the tiles' pictures (js/fw-browser.js: RemoteFM1FW's card first, then the entry's "image"): the Hub's card (live.js
+// siteEntry, hubCard), else the site's own screenshot from the emulator (data/tile-pictures.json: by id, a file under
+// img/tiles/, the same path from the page in both layouts), for a firmware whose author gave the Hub no picture
+{
+  const tiles = JSON.parse(readFileSync(join(SITE, "data", "tile-pictures.json"), "utf8")).firmwares || {};
+  let shots = 0;
+  for (const f of firmwares) {
+    const t = tiles[f.id];
+    if (f.image || !t || typeof t.file !== "string" || !/^img\/tiles\/[a-z0-9_.-]+\.(png|webp|jpg)$/.test(t.file)) continue;
+    if (!existsSync(join(SITE, t.file))) { console.error(`build_catalog: data/tile-pictures.json names ${t.file}, which is not there`); process.exit(1); }
+    f.image = t.file;
+    shots++;
+  }
+  console.log(`build_catalog: tile pictures: ${firmwares.filter((f) => f.image).length - shots} the Hub's cards, ${shots} the site's screenshots`);
+}
 firmwares.sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
 
 const catalog = {

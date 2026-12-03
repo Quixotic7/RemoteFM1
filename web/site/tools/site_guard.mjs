@@ -18,7 +18,8 @@
 //         - remotefm1.com/move (move/index.html) or its Wi-Fi flasher (move/flash/index.html) is missing, a local link
 //           or file either page names is not in the site, move/data/move.json is not JSON, or what the pages load at
 //           run time is missing (the installer's releases.json and modules, the Jersey 10 font).
-//       A native core missing below the threshold, or no managers at all, is a warning.
+//       A native core missing below the threshold, no managers at all, or a tile picture of the site's own (a catalog
+//       entry's relative "image": img/tiles/) that is not there, is a warning.
 //   node web/site/tools/site_guard.mjs native-result FILE
 //       web/engines/native/build.sh's result.json as annotations: one warning per core that failed, with its log's
 //       tail (an error when there is no result: the build stopped before any core).
@@ -97,6 +98,8 @@ export function guardSite({ catalog, has, expected, managers = null, sha = null,
   // Use my FM-1: optional (the page keeps its stub), but never remote.js without its module
   if (P.remote && has(P.remote) && !has("build/remote/remotefm1.mjs")) errors.push(`${P.remote} is in the site without build/remote/remotefm1.mjs`);
   if (P.installer && !has(`${P.installer}index.html`)) errors.push(`the installer ${P.installer}index.html is not in the site`);
+  // the site's own tile pictures (a full URL is the Hub's card): a missing one leaves the tile its stand-in
+  for (const f of fws) if (typeof f.image === "string" && f.image && !/^https:/.test(f.image) && !has(f.image)) warnings.push(`${f.id}: its tile picture ${f.image} is not in the site`);
   return { errors, warnings, missing };
 }
 
