@@ -6,7 +6,7 @@
 |---|---|
 | **Play in the browser** | [remotefm1.com](https://remotefm1.com/): the FM-1 Player |
 | **Install RemoteFM1 on an FM-1** | [remotefm1.com/installer](https://remotefm1.com/installer/) (Chrome or Edge, USB) |
-| **iPhone and iPad** (app and AUv3) | [TestFlight beta](https://testflight.apple.com/join/e6A47Xap) ([RemoteFM1IOS](https://github.com/Quixotic7/RemoteFM1IOS)) |
+| **iPhone and iPad** (app and AUv3) | [the App Store](https://apps.apple.com/app/remotefm1/id6827935496), free; [TestFlight](https://testflight.apple.com/join/e6A47Xap) for betas ([RemoteFM1IOS](https://github.com/Quixotic7/RemoteFM1IOS)) |
 | **Android** | [the APK](https://github.com/Quixotic7/RemoteFM1Android/releases/latest), sideloaded ([RemoteFM1Android](https://github.com/Quixotic7/RemoteFM1Android)) |
 | **Mac plugin and desktop app** (VST3 / AU) | [FM1VST](https://github.com/Quixotic7/FM1VST/releases/latest) |
 | **The firmwares** (.rfm1) | [RemoteFM1FW](https://github.com/Quixotic7/RemoteFM1FW/releases/latest): every app and the site read it |
@@ -229,7 +229,7 @@ Firefox (its output chooser); in Safari, pick FM-1 as the Mac's output. The FM-1
 USB interfaces are 0 audio control, 1 MIDI, 2 audio in, 3 audio out and 4 the vendor bulk pair (2 in 0.1 and 0.2.0);
 hosts find the vendor interface by its class (0xFF), not its number.
 
-**On an iPhone or iPad**, the [RemoteFM1 app](https://testflight.apple.com/join/e6A47Xap) (TestFlight beta; also an
+**On an iPhone or iPad**, the [RemoteFM1 app](https://apps.apple.com/app/remotefm1/id6827935496) (free on the App Store; also an
 AUv3 plugin) runs the `.rfm1` firmwares and takes the FM-1 as its panel over USB or Bluetooth. **On
 Android**, the [RemoteFM1 APK](https://github.com/Quixotic7/RemoteFM1Android/releases/latest) does the same. In a
 browser on iOS, Safari and Chrome play the site's firmwares, but they have no Web MIDI, so the FM-1 can't
