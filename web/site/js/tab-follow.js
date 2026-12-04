@@ -58,6 +58,7 @@ export class TabFollow {
   // this tab is shown or focused: it takes the unit unless it has it
   _seen() {
     if (this.doc.hidden) { if (this.leader === this.id) this.unit.hold(true); return; }   // (kept, none started)
+    if (this._wait) return;                       // a claim of this tab's in progress (visibilitychange, then focus)
     if (this.leader !== this.id || this.away) { if (!this.off) this.claim(); }
     else this.unit.hold(false);
   }

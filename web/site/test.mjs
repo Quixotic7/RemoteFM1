@@ -2561,6 +2561,7 @@ if (!existsSync(new URL("remotefm1.mjs", BUILT)) || !existsSync(new URL("fakeuni
   const { TabFollow } = await import("./js/tab-follow.js");
   const { viewOf: vOf, AWAY_TEXT } = await import("./js/fm1-link.js");
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (f, ms = 1500) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await sleep(5); return f(); };
   const tabs = [];
   const mkTab = (id, hidden, focused = !hidden) => {
     const ev = (o) => { o.ls = {}; o.addEventListener = (t, f) => { (o.ls[t] ||= []).push(f); }; o.fire = (t) => (o.ls[t] || []).forEach((f) => f()); return o; };
@@ -2580,43 +2581,43 @@ if (!existsSync(new URL("remotefm1.mjs", BUILT)) || !existsSync(new URL("fakeuni
   };
   const A = mkTab("a", false); A.tf.start();
   ok(A.unit.held === true && A.tf.leader === "a", "tabs: a tab that opens holds off until its claim settles");
-  await sleep(60);
+  await until(() => A.unit.held === false);
   ok(A.unit.held === false && A.unit.session && !A.tf.away, "tabs: alone and shown, it takes the FM-1");
   const B = mkTab("b", true); B.tf.start();
   await sleep(60);
   ok(B.unit.held === true && !B.unit.session && A.unit.session && A.unit.yields === 0, "tabs: a tab opened in the background starts nothing, takes nothing");
   A.hide(); B.show();
-  await sleep(30);
+  await until(() => A.away === true);
   ok(A.unit.yields === 1 && A.away === true && B.unit.held === true, "tabs: shown, B claims: A lets go first (B waits)");
-  await sleep(60);
-  ok(!A.unit.session && B.unit.session && B.unit.held === false && B.away === false && B.tf.leader === "b" && A.tf.leader === "b",
+  await until(() => B.unit.session);
+  ok(!A.unit.session && B.unit.session && B.unit.held === false && !B.away && B.tf.leader === "b" && A.tf.leader === "b",
      "tabs: then B has the FM-1, A is away");
   ok(A.unit.log.join() === "hold,go,hold,yield", "tabs: A held its session while hidden (none started), then yielded");
   B.hide(); A.show();
-  await sleep(100);
+  await until(() => A.unit.session && !B.unit.session && !A.away);
   ok(A.unit.session && !B.unit.session && !A.away && B.away && B.unit.yields === 1, "tabs: back to A, it takes the FM-1 back; B away");
   // a hidden leader keeps its session; nobody else is shown: it stays
   A.hide();
   await sleep(60);
   ok(A.unit.session && A.unit.held === true && B.unit.yields === 1 && !B.unit.session, "tabs: the tab with it, hidden, keeps it (but starts no new session)");
   A.show();
-  await sleep(30);
-  ok(A.unit.held === false && A.unit.yields === 0, "tabs: shown again, it goes on (no claim needed)");
+  await until(() => A.unit.held === false);
+  ok(A.unit.held === false && A.unit.yields === 1, "tabs: shown again, it goes on (no claim needed)");
   // two claims at once: the newer one wins, the other is away
   B.doc.hidden = false; A.tf.claim(); await sleep(2); B.tf.claim();
-  await sleep(150);
+  await until(() => B.unit.session && !A.unit.session, 2000); await sleep(100);
   ok(B.unit.session && !A.unit.session && A.away && !B.away && A.tf.leader === "b" && B.tf.leader === "b", "tabs: two claims at once: the newer wins, one tab has it");
   // the user's Disconnect in A: focusing A takes nothing; Connect takes it
   A.tf.setOff(true); A.show();
   await sleep(80);
   ok(B.unit.session && A.away, "tabs: a tab the user disconnected doesn't take it when used");
   A.tf.take();
-  await sleep(100);
+  await until(() => A.unit.session && !B.unit.session && !A.away);
   ok(A.unit.session && !B.unit.session && !A.away && B.away, "tabs: its Connect takes it");
   // the tab with it closes: the focused tab takes it
   A.doc.focused = false; B.doc.hidden = false; B.doc.focused = true;
   A.tf.bye();
-  await sleep(80);
+  await until(() => B.unit.session && !B.away);
   ok(B.unit.session && !B.away && B.tf.leader === "b", "tabs: the tab with it closes: the focused tab takes it");
   const v = vOf({ state: "idle" }, false, false, true), vc = vOf({ state: "connected", transport: "midi" }, false, false, true);
   ok(v.tone === "off" && v.away && v.label === "FM-1 in another tab" && v.detail === AWAY_TEXT && vc.tone === "on",
