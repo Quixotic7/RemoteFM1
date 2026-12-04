@@ -933,16 +933,48 @@ const app = {
     if (e) toast(`Removed ${e.name} ${e.version} from this browser${localRfm1(state.entry) && state.entry.rfm1.sha256 === sha ? " (it plays until you pick another)" : ""}; its saves stay.`);
     if (sheet) sheet.render();
   },
-  async openLocalFile(file) {
+  // from: the link it came from (?fwsc=), else the visitor's computer
+  async openLocalFile(file, from) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     // an .rfm1 file (a WebAssembly module): the rfm1 engine, and kept in this browser
     if (/\.rfm1$/i.test(file.name) || (bytes[0] === 0 && bytes[1] === 0x61 && bytes[2] === 0x73 && bytes[3] === 0x6d)) return importRfm1(file.name, bytes);
     const id = "local-" + file.name.replace(/[^\w.-]+/g, "_");
-    openFirmware({ id, name: file.name.replace(/\.fwsc$/i, ""), version: "file", author: "your file", authorFull: "a file from your computer",
-      category: "Other", categories: ["Other"], tag: "your package", what: `${file.name}, ${bytes.length} bytes, from your computer.`,
+    openFirmware({ id, name: file.name.replace(/\.fwsc$/i, ""), version: "file", author: from ? "a link" : "your file",
+      authorFull: from ? `a file from ${new URL(from).host}` : "a file from your computer",
+      category: "Other", categories: ["Other"], tag: from ? "linked package" : "your package",
+      what: `${file.name}, ${bytes.length} bytes, from ${from || "your computer"}.`,
       license: null, source: null, engines: ["emu"], defaultEngine: "emu", native: null, emu: { pkg: null }, local: true, localBytes: bytes }, "emu");
   },
 };
+
+// ?fwsc=: the file at a public https link, or null (a toast says why). The browser fetches it straight from its host,
+// so the host has to allow other sites (CORS): files in a GitHub repo (raw.githubusercontent.com, jsDelivr) and GitHub
+// Pages do; GitHub release downloads, Dropbox and Google Drive don't.
+export async function fetchLinkedFile(raw, fetchFn = fetch) {
+  let url;
+  try { url = new URL(raw); } catch (_) { toast(`The fwsc link "${raw}" isn't a web address.`, "bad"); return null; }
+  if (url.protocol !== "https:") { toast("The fwsc link has to start with https://.", "bad"); return null; }
+  let name = url.pathname.split("/").pop() || "linked.fwsc";
+  try { name = decodeURIComponent(name); } catch (_) {}
+  if (!/\.(rfm1|fwsc)$/i.test(name)) name += ".fwsc";
+  try {
+    const r = await fetchFn(url.href, { credentials: "omit" });
+    if (!r.ok) throw new Error(`its server answered ${r.status}`);
+    const buf = await r.arrayBuffer();
+    if (!buf.byteLength) throw new Error("the file is empty");
+    if (buf.byteLength > 64 * 1024 * 1024) throw new Error("the file is over 64 MB");
+    return { file: new File([buf], name), url: url.href };
+  } catch (err) {
+    const blocked = err instanceof TypeError;   // fetch's network / CORS failure
+    const why = !blocked ? err.message
+      : /(^|\.)github\.com$/.test(url.host) && /\/releases\/download\//.test(url.pathname)
+        ? "GitHub release downloads can't be opened by other sites. Link the file's raw address in its repo, or download it and drop it on the page"
+        : `${url.host} doesn't let other sites download it. Download it and drop it on the page`;
+    toast(`Couldn't open ${name} from the link: ${why}.`, "bad");
+    const u = new URL(location.href); u.searchParams.delete("fwsc"); history.replaceState(null, "", u);
+    return null;
+  }
+}
 
 // an .rfm1 file opened or dropped: checked by the rfm1 engine itself (the file, then a power-on here), kept in IndexedDB by
 // its SHA-256 (the same file again: the one kept), and opened
@@ -1168,13 +1200,16 @@ async function main() {
 
   // the visitor's .rfm1 files, kept in this browser
   state.library = await library.list();
+  // ?fwsc=<https link>: a .fwsc (or .rfm1) anyone hosts, downloaded and opened as a dropped file
+  const linked = params.get("fwsc") ? await fetchLinkedFile(params.get("fwsc")) : null;
   // the firmware: the deep link, the last one (a catalog id, or one of the visitor's .rfm1 files), or the first native one
   const want = params.get("fw") || prefs.last;
   const mine = !params.get("fw") && want && want.startsWith(RFM1_LAST) ? libEntry(want.slice(RFM1_LAST.length)) : null;
   const first = mine || (want && findEntry(want)) || findEntry("felucca") || catalog.firmwares[0];
   if (params.get("fw") && !findEntry(params.get("fw"))) toast(`No firmware "${params.get("fw")}": showing ${first.name}.`, "bad");
   layout();
-  await openFirmware(first, params.get("engine"));
+  if (linked) await app.openLocalFile(linked.file, linked.url);
+  else await openFirmware(first, params.get("engine"));
   // ?open=carts (the installer's link): the settings sheet at Use my FM-1's DX7 cartridges
   if (params.get("open") === "carts") {
     sheet.open();
