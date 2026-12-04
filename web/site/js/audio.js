@@ -187,7 +187,8 @@ export class Player {
 
   onMessage(m) {
     if (!m || !m.type) return;
-    if (m.type === "frame") this.emit("frame", m.pixels, m.seq);
+    if (m.type === "frame") this.emit("frame", m.pixels, m.seq, m.width || 240, m.height || 240);
+    else if (m.type === "screenSize") this.emit("screenSize", m);
     else if (m.type === "leds") this.emit("leds", m.levels, m.playGreen);
     else if (m.type === "info") this.emit("info", m);
     else if (m.type === "labels") this.emit("labels", m);
@@ -368,6 +369,8 @@ export class Player {
   }
   recBuf(l, r) { if (this.node && l && l.buffer.byteLength) this.node.port.postMessage({ type: "recBuf", l, r }, [l.buffer, r.buffer]); }
   panel(p) { if (this.node) this.node.port.postMessage({ type: "panel", ...p }); }
+  // a wide-screen firmware's size ("fb1": one of info.screens); the worklet answers with a "screenSize" event
+  screenSize(w, h) { if (this.node) this.node.port.postMessage({ type: "screenSize", w, h }); }
   midi(bytes, at, o) {
     if (!this.node) return;
     const m = { type: "midi", bytes: Uint8Array.from(bytes) };

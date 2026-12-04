@@ -66,6 +66,12 @@ engine.setPanel(p) // p = { keys: uint32, buttons: uint32,   // bit k: note key 
 engine.render(left, right)  // fill both Float32Array(128) at sampleRate (one render quantum)
                             // the engine resamples from its 44.1 kHz internally
 engine.screen()    -> { seq: number, pixels: Uint16Array(240*240) }
+                   //    (rfm1, a firmware with wide screens, "fb1": also width, height; pixels width*height, the
+                   //    record's buffer while its flag is set; seq the engine's own count. remotefm1format
+                   //    docs/CAPABILITIES.md "Wide screens")
+engine.setScreen(w, h) -> 1 | 0   // (rfm1 only) ask a wide-screen firmware for one of info().screens ([[w, h], ...]
+                   //    best first, 240x240 among them; null without fb1); the page picks per view, 240x240 while
+                   //    the user's FM-1 or the Move mirrors (js/main.js askScreen)
                    //    RGB565, the value as the panel shows it (host byte order, NOT the device's
                    //    big-endian bytes); a fresh copy or a stable view, valid until the next render
 engine.leds()      -> { seq: number, levels: Uint8Array(44), playGreen: 0..255 }
@@ -95,7 +101,8 @@ The host processor imports `engines/native/engine.js`, `engines/emu/engine.js` o
 | page → worklet | `{type: "panel", ...p}` on every input change |
 | page → worklet | `{type: "midi", bytes}` |
 | page → worklet | `{type: "flashReq"}` |
-| worklet → page | `{type: "frame", seq, pixels}` (transferable), at most 30 Hz and only on change |
+| worklet → page | `{type: "frame", seq, pixels, width, height}` (transferable), at most 30 Hz and only on change; width × height 240 × 240 unless a wide-screen firmware draws wider |
+| page → worklet | `{type: "screenSize", w, h}` a wide-screen firmware's size (engine.setScreen); answered `{type: "screenSize", w, h, done}` |
 | worklet → page | `{type: "leds", levels, playGreen}` |
 | worklet → page | `{type: "midiOut", bytes}` |
 | worklet → page | `{type: "flash", seq, bytes}` |

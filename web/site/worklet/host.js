@@ -171,6 +171,11 @@ if (typeof AudioWorkletProcessor !== "undefined") {
       if (m.type === "load") return this.load(m);
       if (m.type === "unload") { this.loading++; this.recStop("engine"); this.drop(); this.timed.clear(); return; }
       if (m.type === "panel") return this.panel.add(m);
+      // a wide-screen firmware's size (engine setScreen, "fb1"): one of its info().screens; the answer as "screenSize"
+      if (m.type === "screenSize") {
+        const e = this.engine, done = e && typeof e.setScreen === "function" ? e.setScreen(m.w | 0, m.h | 0) : 0;
+        return this.post({ type: "screenSize", w: m.w | 0, h: m.h | 0, done });
+      }
       if (m.type === "rec") return m.on ? this.recStart(m) : this.recStop("stop");
       if (m.type === "recStopAt") { if (this.rec) this.rec.stopAt = Math.max(0, +m.frame || 0); return; }
       if (m.type === "ain") {
@@ -338,7 +343,7 @@ if (typeof AudioWorkletProcessor !== "undefined") {
       if (s && s.seq !== this.seen.screen) {
         this.seen.screen = s.seq;
         const px = new Uint16Array(s.pixels);
-        this.post({ type: "frame", seq: s.seq, pixels: px }, [px.buffer]);
+        this.post({ type: "frame", seq: s.seq, pixels: px, width: s.width || 240, height: s.height || 240 }, [px.buffer]);
       }
       const l = eng.leds();
       if (l && l.seq !== this.seen.leds) {
