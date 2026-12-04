@@ -73,7 +73,7 @@ const TAB = `(() => { const a = FM1Device.anchor("film"); if (!a) return null; c
 const RED = `(() => { const c = document.getElementById("device"), g = c.getContext("2d"), d = FM1Device.L.display, k = FM1Device.dpr;
   const px = g.getImageData(0, 0, c.width, c.height).data; let n = 0;
   for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) {
-    if (x >= d.x * k && x < (d.x + d.size) * k && y >= d.y * k && y < (d.y + d.size) * k) continue;
+    if (x >= d.x * k && x < (d.x + d.w) * k && y >= d.y * k && y < (d.y + d.h) * k) continue;
     const i = (y * c.width + x) * 4; if (px[i] > 245 && Math.abs(px[i + 1] - 59) < 5 && Math.abs(px[i + 2] - 47) < 5) n++; }
   return n; })()`;
 const mouse = (type, x, y) => cdp("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: "mouse" });

@@ -6,7 +6,7 @@
 //   &engine=native|emu  pick the engine (where both can)
 //   &view=screen      the screen view
 //   &embed=1          only the device: no header, no settings
-import { Controls, DeviceView, ScreenView, Lcd, SRC, PANEL_LABELS, KM, panelLabels } from "./panel.js";
+import { Controls, DeviceView, ScreenView, Lcd, SRC, PANEL_LABELS, KM, panelLabels, squareFrame } from "./panel.js";
 import { DEFAULT_THEME, CUSTOM_NAME, presetNamed, derived, css, resolve, accentOf, onAccent } from "./theme.js";
 import { Keyboard, attachPointer, MidiInput } from "./input.js";
 import { Player, sha256hex } from "./audio.js";
@@ -116,6 +116,29 @@ function layout() {
   placeCorner();
   laidOut = true;
   invalidate();
+  askScreen();
+}
+
+// A wide-screen firmware ("fb1": its info.screens, remotefm1format docs/CAPABILITIES.md "Wide screens"): the view
+// picks its size (the first that the display shows at a device pixel or more per firmware pixel; else 240 x 240), and
+// 240 x 240 while anything mirrors the screen (the user's FM-1, the Move: `squareFor`). Asked again on every layout,
+// load and mirror change; nothing sent while it stays.
+const squareFor = new Set();
+let screenAsked = "";
+function askScreen() {
+  const list = state.info && state.info.screens;
+  if (!player || !list || !laidOut) { screenAsked = ""; return; }
+  const view = state.view === "screen" ? screen : device;
+  const [w, h] = squareFor.size ? [240, 240] : view.pickScreen(list);
+  const key = `${state.info.id}:${w}x${h}`;
+  if (key === screenAsked) return;
+  screenAsked = key;
+  player.screenSize(w, h);
+}
+function setSquare(who, on) {
+  if (on === squareFor.has(who)) return;
+  if (on) squareFor.add(who); else squareFor.delete(who);
+  askScreen();
 }
 // the grabber (the app's pull-down handle: it opens the sheet), top centre over the faceplate's empty first strip;
 // the start overlay over the LCD
@@ -239,7 +262,7 @@ async function openFirmware(id, want = null) {
   if (folderUi) folderUi.update();
   if (ainUi) ainUi.update();
   state.levels = new Uint8Array(44); state.playGreen = 0; device.setLeds(state.levels, 0);
-  lcd.clear(); invalidate();
+  if (lcd.clear()) layout(); invalidate();
   await refreshSaves();
   if (state.running) await boot();
   else $("start-name").textContent = nameOf(e, state.wantEngine);
@@ -475,7 +498,13 @@ function applyButtonNames() {
 // ------------------------------------------------------------------ audio ---
 function makePlayer() {
   player = new Player(catalog, {
-    frame(px, seq) { state.pixels = px; state.frameSeq = seq; lcd.put(px); invalidate(); siteEmit("frame", px, seq); },
+    // (a wide-screen firmware's frames may be any size: the views lay out again when it changes; whatever takes
+    // 240 x 240, site.screen() and the "frame" event, gets it scaled into a square)
+    frame(px, seq, w = 240, h = 240) {
+      if (lcd.put(px, w, h)) layout();
+      const sq = squareFrame(px, w, h);
+      state.pixels = sq; state.frameSeq = seq; invalidate(); siteEmit("frame", sq, seq);
+    },
     labels(m) { state.labels = m.list || null; applyButtonNames(); invalidate(); },
     leds(levels, green) { state.levels = levels; state.playGreen = green; device.setLeds(levels, green); invalidate(); siteEmit("leds", levels, green); },
     info(info) {
@@ -483,6 +512,7 @@ function makePlayer() {
       resetting = false;   // (the fresh engine is up: its flash writes are its own)
       takeFirmwareSkin(info);
       state.labels = null;   // (the new engine's come with its first "labels")
+      screenAsked = ""; askScreen();   // (a wide-screen firmware boots at 240 x 240)
       if (state.engine !== "mock") state.engineState = "running";
       applyButtonNames();
       device.setKeymap(info.keymap || null);
@@ -1023,6 +1053,7 @@ async function main() {
   site = made.site; siteEmit = made.emit;
   window.FM1Site = site;
   window.FM1Device = device;   // (the faceplate view: the e2e tests read its anchors)
+  window.FM1Square = setSquare;   // (tools/fb-e2e.mjs: a mirror's 240 x 240 without a unit)
   import(new URL(catalog.paths.remote, document.baseURI).href).then((m) => {
     if (m && typeof m.RemoteFM1 === "function") {          // W4's class: the section is ours (use-fm1.js)
       app.remoteMounted = true;
@@ -1036,6 +1067,7 @@ async function main() {
       fm1.on((v, s) => { const on = !!(s && s.audio); if (player && player.tapOn !== on) { player.tap(on); player.setMuted(on); } });
       mountHeader($("fm1-btn"), fm1, { openSheet: () => sheet.open() });
       fm1.on(onFm1);
+      fm1.on((v) => setSquare("fm1", v.tone === "on"));   // (the unit shows 240 x 240: a wide-screen firmware asked for that)
       onFm1(fm1.view());
       sheet.render();
       fm1.auto();                                          // connects now if MIDI was allowed before (no prompt)
@@ -1053,7 +1085,7 @@ async function main() {
   // USE MY ABLETON MOVE: Move Remote's WebSocket (rfm_move in WebAssembly does the mapping: catalog paths.move)
   move = new MoveLink({ controls, site, prefs, save: savePrefs, toast, mapAct, firmwares: moveFirmwareHost,
     core: (settings) => MoveCore.load(settings, new URL(catalog.paths.move || "../build/move/rfm_move.mjs", document.baseURI).href),
-    onActive: () => { if (sheet) sheet.render(); } });
+    onActive: (live) => { setSquare("move", !!live); if (sheet) sheet.render(); } });
   mountMove(sheet.moveSlot, move);
   window.FM1Move = move;
   applyButtonNames();

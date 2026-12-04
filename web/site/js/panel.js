@@ -202,26 +202,57 @@ export class Controls {
 const masterAngle = (m) => (m / 1023 - 0.5) * 1.5 * Math.PI;
 
 // =================================================================== the LCD ===
-// one 240x240 canvas the device and the screen views draw from; pixels: RGB565 as the panel shows it (host order)
+// one canvas the device and the screen views draw from, 240 x 240 or a wide-screen firmware's size ("fb1":
+// remotefm1format docs/CAPABILITIES.md "Wide screens"); pixels: RGB565 as the panel shows it (host order)
 export class Lcd {
   constructor() {
     this.canvas = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(LCD, LCD) : Object.assign(document.createElement("canvas"), { width: LCD, height: LCD });
     this.ctx = this.canvas.getContext("2d");
-    this.img = this.ctx.createImageData(LCD, LCD);
     this.seq = 0;
-    this.ctx.fillStyle = "#000";
-    this.ctx.fillRect(0, 0, LCD, LCD);
+    this.size(LCD, LCD);
   }
-  put(pixels) {
-    const d = this.img.data;
-    for (let i = 0, o = 0; i < LCD * LCD; i++, o += 4) {
+  // -> true when the size changed (the views lay out again)
+  size(w, h) {
+    if (this.img && this.w === w && this.h === h) return false;
+    this.w = w; this.h = h;
+    this.canvas.width = w; this.canvas.height = h;
+    this.img = this.ctx.createImageData(w, h);
+    this.ctx.fillStyle = "#000"; this.ctx.fillRect(0, 0, w, h);
+    return true;
+  }
+  put(pixels, w = LCD, h = LCD) {
+    const changed = this.size(w, h), d = this.img.data, n = w * h;
+    for (let i = 0, o = 0; i < n; i++, o += 4) {
       const p = pixels[i], r = (p >> 11) & 31, g = (p >> 5) & 63, b = p & 31;
       d[o] = (r << 3) | (r >> 2); d[o + 1] = (g << 2) | (g >> 4); d[o + 2] = (b << 3) | (b >> 2); d[o + 3] = 255;
     }
     this.ctx.putImageData(this.img, 0, 0);
     this.seq++;
+    return changed;
   }
-  clear() { this.ctx.fillStyle = "#000"; this.ctx.fillRect(0, 0, LCD, LCD); this.seq++; }
+  clear() { const changed = this.size(LCD, LCD); this.ctx.fillStyle = "#000"; this.ctx.fillRect(0, 0, LCD, LCD); this.seq++; return changed; }
+}
+// a wide frame for whatever takes 240 x 240 (the user's FM-1, the Move, site.screen()): scaled to fit, nearest
+// neighbour, centred on black; a 240 x 240 frame as it is
+export function squareFrame(px, w, h) {
+  if (w === LCD && h === LCD) return px;
+  const out = new Uint16Array(LCD * LCD), k = Math.min(LCD / w, LCD / h), sw = Math.round(w * k), sh = Math.round(h * k);
+  const x0 = (LCD - sw) >> 1, y0 = (LCD - sh) >> 1;
+  for (let y = 0; y < sh; y++) {
+    const sy = Math.min(h - 1, Math.floor((y + 0.5) / k)) * w;
+    for (let x = 0; x < sw; x++) out[(y0 + y) * LCD + x0 + x] = px[sy + Math.min(w - 1, Math.floor((x + 0.5) / k))];
+  }
+  return out;
+}
+// the display's bezel (CSS pixels) for a screen of aspect a (w / h >= 1) as big as fits in maxW x maxH: the square
+// display's padding (4.5 % of the shorter side, at least 6) around an inner area of that aspect (RemoteFM1IOS
+// design/canvas ScreenRect: the "Fantasy CFW screens" boards)
+export const bezelPad = (w, h) => Math.max(6, Math.round(Math.min(w, h) * 0.045));
+export function bezelFor(a, maxW, maxH) {
+  let w = maxW, h = maxW / a;
+  for (let i = 0; i < 4; i++) { const p = bezelPad(w, h); h = (w - 2 * p) / a + 2 * p; }
+  if (h > maxH) { h = maxH; for (let i = 0; i < 4; i++) { const p = bezelPad(w, h); w = (h - 2 * p) * a + 2 * p; } }
+  return { w: Math.round(w), h: Math.round(h) };
 }
 
 // ================================================================ the layouts ===
@@ -269,6 +300,53 @@ export const LAYOUTS = {
     keybed: { x: 40, y: 660, w: 754, h: 476 },
   },
 };
+// The wide-screen versions (the owner's approved "Fantasy CFW screens" boards, 2026-12-04): the display a rectangle of
+// the firmware's aspect a, the parts around it moved as the boards have them. A phone upright: the display across the
+// top, MAIN and KN 1-4 as two 2 x 2 clusters, the buttons, OCT centred, the scrolling keybed. A phone on its side and a
+// tablet on its side: the display as high as today's, wider, KN 1-4 and the buttons narrowed beside it. A tablet
+// upright: the display across the top, MAIN 2 x 2 | the buttons 3 x 4 | KN 2 x 2, OCT and the keybed below.
+export function wideLayout(kind, a) {
+  const R = LAYOUTS[kind];
+  if (kind === "phonePortrait") {
+    const d = bezelFor(a, 358, 226), y1 = 96 + d.h + 14, y2 = y1 + 154, yo = y2 + 122, y3 = yo + 60;
+    return { ...R, display: { x: (390 - d.w) / 2, y: 96, w: d.w, h: d.h },
+      main: { ...R.main, y: y1 }, kn: { row: false, x: 226, y: y1, w: 148, knob: 46, rowGap: 8 },
+      buttons: { ...R.buttons, y: y2 }, oct: { ...R.oct, x: 95, y: yo, w: 200, h: 48 },
+      keybed: { ...R.keybed, y: y3, h: 802 - y3 } };
+  }
+  if (kind === "phoneLandscape") {
+    const d = bezelFor(a, 1e4, 172), x2 = 198 + d.w + 14, rw = 794 - x2;
+    return { ...R, display: { x: 198, y: 20, w: d.w, h: d.h }, kn: { ...R.kn, x: x2, w: rw },
+      buttons: { ...R.buttons, x: x2, bw: Math.min(58, Math.floor((rw - 50) / 6)), gap: 6 } };
+  }
+  if (kind === "padLandscape") {
+    const d = bezelFor(a, 1e4, 270), x2 = 272 + d.w + 24, rw = 1146 - x2;
+    return { ...R, display: { x: 272, y: 88, w: d.w, h: d.h }, kn: { ...R.kn, x: x2, w: rw, knob: rw >= 400 ? 64 : 58 },
+      buttons: { ...R.buttons, x: x2, bw: Math.min(78, Math.floor((rw - 70) / 6)) } };
+  }
+  const d = bezelFor(a, 754, 430), kn = 76, ch = 2 * knobCell(kn).h + 8, y1 = 88 + d.h + 20, yo = y1 + ch + 20, y3 = yo + 70;
+  return { ...R, display: { x: (834 - d.w) / 2, y: 88, w: d.w, h: d.h },
+    main: { ...R.main, y: y1, knob: kn }, kn: { row: false, x: 570, y: y1, w: 224, knob: kn, rowGap: 8 },
+    buttons: { x: 272, y: y1, bw: 83, bh: Math.floor((ch - 50) / 4), gap: 10, cols: 3 },
+    oct: { ...R.oct, y: yo }, keybed: { ...R.keybed, y: y3, h: 1136 - y3 } };
+}
+// the display's rect in CSS pixels for a stage of w x h with a screen of fw x fh (square: today's layout)
+export function displayRect(kind, w, h, fw = LCD, fh = LCD) {
+  const R = fw === fh ? LAYOUTS[kind] : wideLayout(kind, fw / fh), m = mapper(R.box, w, h), s = m.s, d = R.display;
+  const dw = (d.w || d.size) * s, dh = (d.h || d.size) * s;
+  return { x: m.x(d.x) + (d.w || d.size) * m.sx / 2 - dw / 2, y: m.y(d.y), w: dw, h: dh };
+}
+// the size to ask a wide-screen firmware for ("fb1"): the first of its sizes (best first) whose picture the display
+// shows with at least one device pixel per firmware pixel across; 240 x 240 when none fits. rect(fw, fh): the display's
+// CSS rect for that size
+export function pickScreen(screens, rect, dpr) {
+  for (const [fw, fh] of screens || []) {
+    if (fw === LCD && fh === LCD) return [LCD, LCD];
+    const r = rect(fw, fh), inner = (r.w - 2 * bezelPad(r.w, r.h)) * dpr;
+    if (inner >= fw) return [fw, fh];
+  }
+  return [LCD, LCD];
+}
 export function pickLayout(w, h) {
   if (h >= w) return w < 600 ? "phonePortrait" : "padPortrait";
   return h < 500 ? "phoneLandscape" : "padLandscape";
@@ -390,25 +468,27 @@ function legend(ctx, s, cx, cy, size, fill, maxW = Infinity, tracking = 0.06, gl
 }
 const mixCss = (a, b, t) => css(mix(a, b, Math.max(0, Math.min(1, t))));
 
-// the display (Parts.swift DisplayView): the bezel with its hard shadow, the LCD inside it pixel for pixel when a
-// whole multiple of 240 fits (within 8 %), nearest-neighbour; x, y, size in CSS pixels
-function drawDisplay(g, p, lcd, x, y, size, dpr, base) {
-  const pad = Math.max(6, Math.round(size * 0.045)), br = Math.max(10, Math.round(size * 0.09)), lr = Math.max(4, Math.round(size * 0.035));
+// the display (Parts.swift DisplayView; a wide-screen firmware's: the same bezel as a rectangle): the bezel with its
+// hard shadow, the LCD inside it pixel for pixel when a whole multiple of its size fits (within 8 %), nearest-
+// neighbour; x, y, w, h in CSS pixels
+function drawDisplay(g, p, lcd, x, y, w, h, dpr, base) {
+  const m = Math.min(w, h), pad = bezelPad(w, h), br = Math.max(10, Math.round(m * 0.09)), lr = Math.max(4, Math.round(m * 0.035));
   if (base) {
-    fillRR(g, x, y + 4, size, size, br, "rgba(0,0,0,0.25)");
-    fillRR(g, x, y, size, size, br, css(p.bezel));
+    fillRR(g, x, y + 4, w, h, br, "rgba(0,0,0,0.25)");
+    fillRR(g, x, y, w, h, br, css(p.bezel));
     return;
   }
-  const inner = (size - 2 * pad) * dpr, k = Math.floor(inner / LCD);
-  const s = k >= 1 && k * LCD >= inner * 0.92 ? k * LCD : Math.round(inner);
-  const cx = (x + size / 2) * dpr, cy = (y + size / 2) * dpr;
-  const x0 = Math.round(cx - s / 2), y0 = Math.round(cy - s / 2);
+  const lw = lcd ? lcd.w : LCD, lh = lcd ? lcd.h : LCD;
+  const iw = (w - 2 * pad) * dpr, ih = (h - 2 * pad) * dpr, f = Math.min(iw / lw, ih / lh), k = Math.floor(f);
+  const sc = k >= 1 && k >= f * 0.92 ? k : f, sw = Math.round(lw * sc), sh = Math.round(lh * sc);
+  const cx = (x + w / 2) * dpr, cy = (y + h / 2) * dpr;
+  const x0 = Math.round(cx - sw / 2), y0 = Math.round(cy - sh / 2);
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
-  rr(g, x0, y0, s, s, lr * dpr * s / inner); g.clip();
-  g.fillStyle = "#000"; g.fillRect(x0, y0, s, s);
-  g.imageSmoothingEnabled = s < LCD;
-  if (lcd) g.drawImage(lcd.canvas, x0, y0, s, s);
+  rr(g, x0, y0, sw, sh, lr * dpr * sc / f); g.clip();
+  g.fillStyle = "#000"; g.fillRect(x0, y0, sw, sh);
+  g.imageSmoothingEnabled = sc < 1;
+  if (lcd) g.drawImage(lcd.canvas, x0, y0, sw, sh);
   g.restore();
   g.imageSmoothingEnabled = true;
 }
@@ -476,7 +556,8 @@ export class DeviceView {
     if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
     this.dpr = dpr; this.cssW = w; this.cssH = h;
     this.kind = pickLayout(w, h);
-    const R = LAYOUTS[this.kind], m = mapper(R.box, w, h), s = m.s, L = { m, s, knobs: [], btns: [] };
+    const lw = this.lcd ? this.lcd.w : LCD, lh = this.lcd ? this.lcd.h : LCD;
+    const R = lw === lh ? LAYOUTS[this.kind] : wideLayout(this.kind, lw / lh), m = mapper(R.box, w, h), s = m.s, L = { m, s, knobs: [], btns: [] };
     const placeGrid = (list, c) => {
       const size = c.knob * s, cell = knobCell(size), colW = c.w * m.sx / 2;
       list.forEach(([role, label], i) => {
@@ -499,18 +580,19 @@ export class DeviceView {
     const op = o.pad * s, og = o.gap * s, obw = (ow.w - 2 * op - og) / 2;
     L.octWell = ow;
     [B.OCTDN, B.OCTUP].forEach((b, i) => L.btns.push({ b, x: ow.x + op + i * (obw + og), y: ow.y + op, w: obw, h: ow.h - 2 * op - 3, r: o.br * s, font: o.font * s, drop: 3 }));
-    // the 6 x 2 buttons in their well
-    const bt = R.buttons, bw = bt.bw * m.sx, bh = bt.bh * m.sy, bg = bt.gap * s, bp = 10 * s;
-    const wellW = 6 * bw + 5 * bg + 2 * bp, wellH = 2 * bh + bg + 2 * bp;
-    const refW = (6 * bt.bw + 5 * bt.gap + 20) * m.sx;
+    // the 12 buttons in their well: 6 x 2 (a wide screen on a tablet upright: 3 x 4)
+    const bt = R.buttons, cols = bt.cols || 6, rows = 12 / cols, bw = bt.bw * m.sx, bh = bt.bh * m.sy, bg = bt.gap * s, bp = 10 * s;
+    const wellW = cols * bw + (cols - 1) * bg + 2 * bp, wellH = rows * bh + (rows - 1) * bg + 2 * bp;
+    const refW = (cols * bt.bw + (cols - 1) * bt.gap + 20) * m.sx;
     L.btnWell = { x: m.x(bt.x) + (refW - wellW) / 2, y: m.y(bt.y), w: wellW, h: wellH, r: Math.round(bh * 0.34) + 6 * s };
-    for (let i = 0; i < 12; i++) L.btns.push({ b: i, x: L.btnWell.x + bp + (i % 6) * (bw + bg), y: L.btnWell.y + bp + ((i / 6) | 0) * (bh + bg), w: bw, h: bh,
-      r: Math.round(bh * 0.24), font: Math.max(10, Math.round(bh * 0.26)), drop: 4, row: (i / 6) | 0 });
-    // the display
-    const d = R.display, ds = d.size * s;
-    L.display = { x: m.x(d.x) + d.size * m.sx / 2 - ds / 2, y: m.y(d.y), size: ds };
+    // (row: 0 the top row, 1 the bottom one, -1 between: where a renamed button's printed name goes, if anywhere)
+    for (let i = 0; i < 12; i++) { const r = (i / cols) | 0;
+      L.btns.push({ b: i, x: L.btnWell.x + bp + (i % cols) * (bw + bg), y: L.btnWell.y + bp + r * (bh + bg), w: bw, h: bh,
+        r: Math.round(bh * 0.24), font: Math.max(10, Math.round(bh * 0.26)), drop: 4, row: r === 0 ? 0 : r === rows - 1 ? 1 : -1 }); }
+    // the display (a rectangle for a wide screen)
+    L.display = displayRect(this.kind, w, h, lw, lh);
     // the screen protector's film: the wide layouts only (the FM-1's own shape)
-    L.film = filmOn(this.kind) ? new FilmGeometry({ x: L.display.x, y: L.display.y, w: L.display.size, h: L.display.size }, Math.max(10, Math.round(L.display.size * 0.09))) : null;
+    L.film = filmOn(this.kind) ? new FilmGeometry({ ...L.display }, Math.max(10, Math.round(Math.min(L.display.w, L.display.h) * 0.09))) : null;
     // the keybed
     const kb = R.keybed;
     L.keybed = { x: m.x(kb.x), y: m.y(kb.y), w: kb.w * m.sx, h: kb.h * m.sy };
@@ -520,6 +602,8 @@ export class DeviceView {
     this.L = L;
     this.base = null;
   }
+  // the size to ask a wide-screen firmware for in this view (pickScreen), at the stage's current size
+  pickScreen(screens) { const k = pickLayout(this.cssW, this.cssH); return pickScreen(screens, (fw, fh) => displayRect(k, this.cssW, this.cssH, fw, fh), this.dpr); }
   toUnits(cx, cy) { return { x: cx, y: cy }; }
   toCss(x, y) { return { x, y }; }
   unitPx() { return 1; }
@@ -527,7 +611,7 @@ export class DeviceView {
   anchor(name) {
     const L = this.L;
     if (!L) return { x: this.cssW / 2, y: this.cssH / 2 };
-    if (name === "lcd") return { x: L.display.x + L.display.size / 2, y: L.display.y + L.display.size / 2 };
+    if (name === "lcd") return { x: L.display.x + L.display.w / 2, y: L.display.y + L.display.h / 2 };
     if (name === "film") return L.film && this.film.on ? { x: L.film.tab.x + L.film.tab.w / 2, y: L.film.tab.y + L.film.tab.h / 2, length: L.film.length } : null;
     return { x: this.cssW / 2, y: Math.max(4, L.top / 2), room: L.top };
   }
@@ -576,7 +660,7 @@ export class DeviceView {
       if (Math.abs(x - k.cx) <= w / 2 && y >= k.top - (h - k.cellH) / 2 && y < k.top + h) return { kind: KM.SELECT, idx: k.role };
     }
     const d = L.display;
-    if (x >= d.x && x < d.x + d.size && y >= d.y && y < d.y + d.size) return { kind: "screen" };
+    if (x >= d.x && x < d.x + d.w && y >= d.y && y < d.y + d.h) return { kind: "screen" };
     return null;
   }
 
@@ -596,12 +680,12 @@ export class DeviceView {
       for (const k of L.knobs) legend(g, this.lbl.knobs[k.role] || k.label, k.cx, k.top + k.lf / 2, k.lf, css(p.label, this.lbl.knobOff[k.role] ? 0.35 : 1), Math.max(k.size, k.labelW), 0.08);
       // the printed names where the firmware calls a button something else: above the top row, below the bottom one
       for (const b of L.btns) {
-        if (b.b >= 12 || this.names[b.b].toUpperCase() === PANEL_LABELS[b.b]) continue;
+        if (b.b >= 12 || b.row < 0 || this.names[b.b].toUpperCase() === PANEL_LABELS[b.b]) continue;
         const room = b.y - bw.y, fs = Math.max(6, Math.min(9, room * 0.75));
         const y = b.row ? b.y + b.h + b.drop + (bw.y + bw.h - b.y - b.h - b.drop) / 2 : bw.y + room / 2;
         legend(g, PANEL_LABELS[b.b], b.x + b.w / 2, y, fs, css(p.keyText, 0.7), b.w);
       }
-      drawDisplay(g, p, null, L.display.x, L.display.y, L.display.size, this.dpr, true);
+      drawDisplay(g, p, null, L.display.x, L.display.y, L.display.w, L.display.h, this.dpr, true);
     }
     this.base = c;
   }
@@ -617,7 +701,7 @@ export class DeviceView {
     for (const b of L.btns) this.drawButton(g, p, b, ctl.btnHeld(b.b), this.btnLevel(b.b), b.b === B.PLAY ? this.playGreen : 0);
     this.drawKeybed(g, p);
     for (const b of L.btns) if (ctl.btnLatched(b.b)) this.drawLatch(g, b);
-    drawDisplay(g, p, this.lcd, L.display.x, L.display.y, L.display.size, this.dpr, false);
+    drawDisplay(g, p, this.lcd, L.display.x, L.display.y, L.display.w, L.display.h, this.dpr, false);
     if (this.film.on && L.film) this.drawFilm(g, p, L.film);
     if (this.potAt !== null) this.drawPotAt(g, p);
     if (this.learn) this.drawLearn(g, p);
@@ -816,10 +900,13 @@ export class ScreenView {
     if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
     this.dpr = dpr; this.cssW = w; this.cssH = h;
   }
-  bezel() {   // CSS pixels
-    const m = Math.min(this.cssW, this.cssH), size = Math.max(60, m - 2 * Math.max(16, m * 0.06));
-    return { x: (this.cssW - size) / 2, y: (this.cssH - size) / 2, w: size, h: size };
+  bezel(fw = this.lcd ? this.lcd.w : LCD, fh = this.lcd ? this.lcd.h : LCD) {   // CSS pixels
+    const m = Math.min(this.cssW, this.cssH), mg = Math.max(16, m * 0.06);
+    if (fw === fh) { const size = Math.max(60, m - 2 * mg); return { x: (this.cssW - size) / 2, y: (this.cssH - size) / 2, w: size, h: size }; }
+    const b = bezelFor(fw / fh, Math.max(60, this.cssW - 2 * mg), Math.max(60, this.cssH - 2 * mg));
+    return { x: (this.cssW - b.w) / 2, y: (this.cssH - b.h) / 2, w: b.w, h: b.h };
   }
+  pickScreen(screens) { return pickScreen(screens, (fw, fh) => this.bezel(fw, fh), this.dpr); }
   anchor(name) {
     const b = this.bezel();
     if (name === "lcd") return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
@@ -832,7 +919,7 @@ export class ScreenView {
     drawSkin(g, this.skin, this.canvas.width, this.canvas.height, p.body);
     g.setTransform(d, 0, 0, d, 0, 0);
     const b = this.bezel();
-    drawDisplay(g, p, null, b.x, b.y, b.w, d, true);
-    drawDisplay(g, p, this.lcd, b.x, b.y, b.w, d, false);
+    drawDisplay(g, p, null, b.x, b.y, b.w, b.h, d, true);
+    drawDisplay(g, p, this.lcd, b.x, b.y, b.w, b.h, d, false);
   }
 }

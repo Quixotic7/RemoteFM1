@@ -34,7 +34,7 @@ import { FS, BLOCK, RS_HALF, Resampler, MidiParser, packetBytes, now, LBL_N, lab
 export const ENGINE = { name: "rfm1", version: "0.1" };
 
 const ABI = 6;
-const LCD_PIXELS = 240 * 240;
+const LCD_W = 240, LCD_PIXELS = LCD_W * LCD_W;
 const NKEY = 27;
 const NENC = 7;
 const NB = 14;
@@ -101,6 +101,11 @@ const LABEL_EXPORTS = [["rfm1_labels_epoch", 0, 1], ["rfm1_label", 1, 1]];
 // is there with this signature
 const AIN_EXPORTS = [["rfm1_audio_in", 2, 0], ["rfm1_audio_in_info", 2, 0]];
 const AIN_RESYNC = 32;                                  // (a latency change smaller than this is not re-sent)
+// optional: wide screens ("fb1" in the manifest's wants, remotefm1format docs/CAPABILITIES.md "Wide screens"): both or
+// neither; the record rfm1_fb() points at (RFB1, 40 bytes) and the sizes the manifest's "screens" lists
+const FB_EXPORTS = [["rfm1_fb", 0, 1], ["rfm1_fb_resize", 2, 1]];
+const FB_MAGIC = 0x31424652, FB_SIZE = 40, FB_MAX_W = 480, FB_MAX_H = 320;
+const fbSizeOk = (w, h) => Number.isInteger(w) && Number.isInteger(h) && w >= LCD_W && w <= FB_MAX_W && h >= LCD_W && h <= FB_MAX_H && h <= w;
 // a skin's custom sections (RemoteFM1IOS docs/RFM1-FORMAT.md section 8)
 const SKIN_SECTIONS = ["rfm1.skin", "rfm1.skin.background", "rfm1.skin.background.landscape"];
 const REQUIRED_FIELDS = ["id", "name", "version", "license", "source_url"];
@@ -306,7 +311,18 @@ export function inspect(bytes) {
     // audio input: "needs" (input must be on) or "wants" (off until the visitor turns it on), null: none
     const ain = needs.includes("ain1") ? "needs" : wants.includes("ain1") ? "wants" : null;
     const ainExports = { audioIn: !!ain && hasFn(AIN_EXPORTS[0]), info: !!ain && hasFn(AIN_EXPORTS[1]) };
-    return { manifest: m, labels, credits, licenses, memoryPages, virtual, needs, wants, folders, fs: hostImports.length > 0 || needs.includes("fs1"),
+    // wide screens: the exports, and the manifest's sizes (best first; bad entries skipped, 240x240 always there); a
+    // module without "screens" gets [max_w, max_h] from its record at boot
+    const fb = wants.includes("fb1") && FB_EXPORTS.every(hasFn);
+    let screens = null;
+    if (fb && Array.isArray(m.screens)) {
+        screens = [];
+        for (const e of m.screens.slice(0, 8)) {
+            if (Array.isArray(e) && e.length === 2 && fbSizeOk(e[0], e[1]) && !screens.some(([w, h]) => w === e[0] && h === e[1])) screens.push([e[0], e[1]]);
+        }
+        if (!screens.some(([w, h]) => w === LCD_W && h === LCD_W)) screens.push([LCD_W, LCD_W]);
+    }
+    return { fb, screens, manifest: m, labels, credits, licenses, memoryPages, virtual, needs, wants, folders, fs: hostImports.length > 0 || needs.includes("fs1"),
              ain, ainExports, skin: "rfm1.skin" in skin ? skin : null };
 }
 
@@ -560,6 +576,8 @@ class Rfm1Engine {
         this.ledLast = new Uint8Array(45);
         this.screenSeq = -1;
         this.screenCopy = null;
+        this.fbAt = 0; this.screens = null;             // wide screens ("fb1"): the record's address, the sizes offered
+        this.scrKey = ""; this.scrN = 0; this.scrW = LCD_W; this.scrH = LCD_W;
         this.blkL = new Float32Array(BLOCK);
         this.blkR = new Float32Array(BLOCK);
         this.silence = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
@@ -673,7 +691,33 @@ class Rfm1Engine {
             const p = this.call("rfm1_flash") >>> 0;
             this.flashAt = this.inMem(p, ds.flashSize) ? p : 0;
         }
+        this.openFb();
         this._info = this.readInfo();
+    }
+
+    // wide screens: the record checked once after init (RFB1, version 1, in memory); the sizes offered: the manifest's
+    // within the record's max, else [max_w, max_h]; none (null) when only 240x240 is left
+    openFb() {
+        if (!this.file.fb) return;
+        const p = this.call("rfm1_fb") >>> 0;
+        if (this.dead || !this.inMem(p, FB_SIZE) || this.word(p) !== FB_MAGIC || this.word(p + 4) < 1) {
+            this.log(1, `${this.desc.id}: rfm1_fb() gives no RFB1 record: wide screens off`);
+            return;
+        }
+        const mw = this.word(p + 8), mh = this.word(p + 12);
+        let list = this.file.screens ? this.file.screens.filter(([w, h]) => w <= mw && h <= mh)
+            : [[Math.min(mw, FB_MAX_W), Math.min(mh, FB_MAX_H)], [LCD_W, LCD_W]].filter(([w, h]) => fbSizeOk(w, h));
+        if (!list.some(([w, h]) => w === LCD_W && h === LCD_W)) list.push([LCD_W, LCD_W]);
+        if (list.length < 2) return;
+        this.fbAt = p;
+        this.screens = list;
+    }
+    // the size the page asks for (one of info().screens): 1 done (the next frames at that size), 0 refused or none
+    setScreen(w, h) {
+        if (!this.fbAt || this.dead || this.disposed) return 0;
+        if (!this.screens.some(([a, b]) => a === w && b === h)) return 0;
+        const r = this.call("rfm1_fb_resize", w, h) | 0;
+        return r === 1 ? 1 : 0;
     }
 
     readInfo() {
@@ -715,6 +759,9 @@ class Rfm1Engine {
             virtual: this.file.virtual, needs: this.file.needs.slice(), folders: { ...this.file.folders },
             // (beyond API.md) live audio input: "needs" | "wants" | null (the manifest's "ain1"), and its wants
             wants: this.file.wants.slice(), ain: this.file.ain,
+            // (beyond API.md) wide screens ("fb1"): the sizes the page may ask for with setScreen, best first, 240x240
+            // among them; null: 240x240 only
+            screens: this.screens ? this.screens.map(([w, h]) => [w, h]) : null,
             // (beyond API.md) the file's skin sections, { "rfm1.skin": bytes, "rfm1.skin.background": bytes, ... } or null
             skin: this.file.skin,
         };
@@ -833,6 +880,7 @@ class Rfm1Engine {
     }
 
     screen() {
+        if (this.fbAt) return this.screenFb();
         if (this.disposed) return { seq: this.screenSeq, pixels: this.screenCopy || new Uint16Array(LCD_PIXELS) };
         const seq = this.rt.dv.getUint32(this.panel + P.lcd_writes, true);
         if (seq !== this.screenSeq || !this.screenCopy) {
@@ -843,6 +891,36 @@ class Rfm1Engine {
             this.screenSeq = seq;
         }
         return { seq, pixels: this.screenCopy };
+    }
+
+    // a firmware with wide screens: the record's buffer while its flag is set (checked: the size within the offered max,
+    // the rows inside memory), the panel's lcd otherwise; seq is the host's own count, moved by either source's
+    // writes or a size change
+    screenFb() {
+        const out0 = () => ({ seq: this.scrN, pixels: this.screenCopy || new Uint16Array(LCD_PIXELS), width: this.scrW, height: this.scrH });
+        if (this.disposed) return out0();
+        const p = this.fbAt, dv = this.rt.dv;
+        let wide = (this.word(p + 36) & 1) === 1, w = LCD_W, h = LCD_W, stride = LCD_W, at = 0;
+        if (wide) {
+            w = this.word(p + 16); h = this.word(p + 20); stride = this.word(p + 24); at = this.word(p + 28);
+            if (!fbSizeOk(w, h) || stride < w || stride > FB_MAX_W * 2 || !this.inMem(at, (stride * (h - 1) + w) * 2) || (at & 1)) wide = false;
+        }
+        if (!wide) { w = LCD_W; h = LCD_W; }
+        const key = wide ? `w${w}x${h}:${this.word(p + 32)}` : `s${dv.getUint32(this.panel + P.lcd_writes, true)}`;
+        if (key === this.scrKey && this.screenCopy) return out0();
+        const out = new Uint16Array(w * h);
+        if (wide) {
+            const u8 = this.rt.u8;
+            for (let y = 0, o = 0; y < h; y++) {
+                let q = at + y * stride * 2;
+                for (let x = 0; x < w; x++, q += 2) out[o++] = (u8[q] << 8) | u8[q + 1];
+            }
+        } else {
+            const src = this.lcd;
+            for (let i = 0; i < LCD_PIXELS; i++) { const v = src[i]; out[i] = (v >> 8) | ((v & 0xff) << 8); }
+        }
+        this.scrKey = key; this.scrN++; this.screenCopy = out; this.scrW = w; this.scrH = h;
+        return out0();
     }
 
     leds() {
