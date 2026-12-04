@@ -71,7 +71,8 @@ export class Roulette {
     return c;
   }
   idle() {
-    const items = this.o.items().slice(0, 7);
+    // (7 cells, the list repeated when it is shorter: the frame never sits on an empty slot)
+    const all = this.o.items(), items = all.length ? Array.from({ length: 7 }, (_, i) => all[i % all.length]) : [];
     this.strip.replaceChildren(...items.map((f) => this.cell(f)));
     this.strip.style.transform = "translateX(calc(var(--rl-step) * -3))";
   }
