@@ -19,8 +19,14 @@ export const MIDI_PROMPT_TEXT = "Allow MIDI: your browser is asking (the prompt 
 export const MIDI_LATE_TEXT = "Still waiting for MIDI to be allowed: look for the prompt by the address bar, or the site-settings icon left of the URL. Click to try again.";
 export const MIDI_DENIED_TEXT = "MIDI is blocked for this site. To allow it again: click the site-settings icon left of the URL (Site settings), set MIDI devices to Allow, then reload the page.";
 
-export function viewOf(s, notFound = false, promptLate = false) {
+export const AWAY_TEXT = "Idle: your FM-1 is following another remotefm1.com tab. Use this tab and it comes back here.";
+
+export function viewOf(s, notFound = false, promptLate = false, away = false) {
   const via = viaOf(s);
+  // another tab of the site has the unit (tab-follow.js): this one sends and reads nothing until it is used again
+  if (away && s.state !== "connected")
+    return { tone: "off", label: "FM-1 in another tab", via: "", live: false, away: true,
+      title: AWAY_TEXT + " Click to take it now.", detail: AWAY_TEXT };
   const ver = s.unit && s.unit.fwVer ? `, RemoteFM1 ${s.unit.fwVer}` : "";
   const quietSearch = s.state === "searching" && s.quiet && !notFound;
   if (s.state === "connected")
@@ -70,13 +76,15 @@ export class Fm1Link {
     this._set = opts.setTimer || ((f, ms) => setTimeout(f, ms));
     this._clear = opts.clearTimer || ((t) => clearTimeout(t));
     this.notFound = false;
+    this.away = false;          // another tab has the unit (tab-follow.js; setAway)
     this._timer = null;
     this._subs = new Set();
     this.status = remote.status || { state: "idle" };
     remote.onStatus((s) => this._status(s));
   }
   on(cb) { this._subs.add(cb); return () => this._subs.delete(cb); }
-  view() { return viewOf(this.status, this.notFound, this.promptLate); }
+  view() { return viewOf(this.status, this.notFound, this.promptLate, this.away); }
+  setAway(on) { if (this.away !== !!on) { this.away = !!on; this.notFound = false; this._disarm(); this._emit(); } }
   get connected() { return this.status.state === "connected"; }
   // Bluetooth audio (RemoteFM1 0.3.6): the page's sound over a Bluetooth link instead of the screen; status.audio while
   // the unit plays it, audio(pcm, rate) the page's sound (ignored otherwise)

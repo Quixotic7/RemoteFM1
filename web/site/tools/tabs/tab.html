@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- tabs-e2e.mjs: one remotefm1.com tab's FM-1 link (use-fm1.js createFm1 over remote.js, tab-follow.js), its
+     engine a solid colour (?c=f800) and one lit LED (?led=n); Web MIDI is a port to unit.html's fake FM-1 -->
+<meta charset="utf-8"><title>tab</title>
+<body style="background:#111;color:#eee;font:14px system-ui"><b id="tone">...</b> <span id="detail"></span>
+<script type="module">
+import * as R from '../../../remote/remote.js';
+import { createFm1 } from '../../js/use-fm1.js';
+const q = new URLSearchParams(location.search), colour = parseInt(q.get('c'), 16), led = +q.get('led');
+const tab = q.get('id');
+
+// Web MIDI: one "FM-1" port pair, shared with every tab through unit.html
+const bus = new BroadcastChannel('fake-midi');
+class Port extends EventTarget { constructor(id, type) { super(); Object.assign(this, { id, type, name: 'FM-1', manufacturer: 'fake', state: 'connected', connection: 'closed', onmidimessage: null }); }
+  open() { this.connection = 'open'; return Promise.resolve(this); } close() { this.connection = 'closed'; return Promise.resolve(this); } }
+const input = new Port('in-1', 'input'), output = new Port('out-1', 'output');
+let sent = 0;
+output.send = (d) => { sent += d.length; bus.postMessage({ to: 'unit', tab, b: Array.from(d) }); };
+output.clear = () => {};
+bus.onmessage = (e) => { if (e.data.to !== 'tabs') return; const ev = new Event('midimessage'); ev.data = Uint8Array.from(e.data.b); input.dispatchEvent(ev); if (input.onmidimessage) input.onmidimessage(ev); };
+const access = new EventTarget(); Object.assign(access, { inputs: new Map([[input.id, input]]), outputs: new Map([[output.id, output]]), sysexEnabled: true });
+const perm = Object.assign(new EventTarget(), { state: 'granted' });
+const nav = { requestMIDIAccess: async () => access, permissions: { query: async () => perm } };
+class RemoteFM1 extends R.RemoteFM1 { constructor(o) { super({ ...o, navigator: nav, transport: 'midi', usb: 'off' }); } }
+
+// the page's surface (remote-hook.js makeSite's, what createFm1 uses)
+const subs = new Map(), keys = [];
+const pixels = new Uint16Array(240 * 240).fill(colour), levels = new Uint8Array(44); levels[led] = 255;
+const site = { screen: () => ({ seq: 1, pixels }), leds: () => ({ levels, playGreen: 0 }),
+  on: (ev, cb) => { (subs.get(ev) || subs.set(ev, new Set()).get(ev)).add(cb); return () => subs.get(ev).delete(cb); },
+  panel: { key: (k, d) => keys.push([k, d]), button() {}, turn() {}, master() {}, lean() {}, releaseAll() {} }, midiIn() {} };
+const link = createFm1(site, { RemoteFM1 }, { keyTouch: false });
+for (const cb of subs.get('frame') || []) cb(pixels, 1);
+for (const cb of subs.get('leds') || []) cb(levels, 0);
+const show = (v) => { document.getElementById('tone').textContent = v.label; document.getElementById('detail').textContent = v.detail; };
+link.on(show); show(link.view());
+link.auto();
+window.T = { link, keys, sent: () => sent, state: () => link.status.state, view: () => link.view(), vis: () => document.visibilityState };
+document.title = 'ready';
+</script>

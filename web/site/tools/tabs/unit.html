@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- tabs-e2e.mjs: the fake FM-1 (libremotefm1's fake unit in WASM) that every test tab shares, as a computer's MIDI
+     port is shared: what a tab sends reaches it, what it sends reaches every tab (BroadcastChannel "fake-midi") -->
+<meta charset="utf-8"><title>unit</title>
+<script type="module">
+import createFakeUnit from '../../../build/remote/fakeunit.mjs';
+import { createWorld } from '../../../remote/test/fakeworld.mjs';
+const world = await createWorld(createFakeUnit, { start: Math.floor(performance.now()) });
+const u = world.addUnit({ midiName: 'FM-1' });
+const bus = new BroadcastChannel('fake-midi');
+const from = new Map();                          // bytes in per tab
+bus.onmessage = (e) => { const m = e.data; if (m.to !== 'unit') return; from.set(m.tab, (from.get(m.tab) || 0) + m.b.length); u.output.send(m.b); };
+u.input.addEventListener('midimessage', (e) => bus.postMessage({ to: 'tabs', b: Array.from(e.data) }));
+setInterval(() => { const now = Math.floor(performance.now()); while (world.t < now) { world.t++; world.pump(); } }, 4);
+// the shadow's first pixel (BE RGB565): which tab's screen the unit holds
+window.U = { world, u, from, px: () => { const s = world.shadow(u); return (s[0] << 8) | s[1]; }, lit: () => Array.from(world.leds(u).lit) };
+document.title = 'ready';
+</script>

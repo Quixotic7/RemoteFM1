@@ -120,6 +120,7 @@ export class RemoteFM1 {
         this._autoAccess = null;             // its MIDIAccess (granted before: no prompt)
         this._autoKnown = new Set();         // candidate port ids seen connected (a new one is a plug-in)
         this._autoPaused = false;            // disconnect() by the user: no auto-connect until the next plug-in
+        this._hold = false;                  // setHold(true): no session starts by itself (another tab has the unit)
         this._autoDue = null; this._autoLast = -1e9; this._autoTimer = null; this._autoBusy = false;
         this._frame = null;                  // the last frame given (applied when the module is up)
         this._frameSeq = undefined;
@@ -178,7 +179,7 @@ export class RemoteFM1 {
     // permitted. A click's connect() on a quiet session makes it a normal one (and may still open the chooser).
     // Resolves true once the search runs.
     async connect({ gesture = true } = {}) {
-        if (gesture) this._autoPaused = false;
+        if (gesture) { this._autoPaused = false; this._hold = false; }
         if (this._running) {
             if (gesture && this._quiet) { this._quiet = false; this._setStatus({ quiet: false }); }
             if (gesture) await this._widen();
@@ -333,6 +334,21 @@ export class RemoteFM1 {
         });
     }
 
+    // The page's tabs share one unit (web/site/js/tab-follow.js). setHold(true): no session starts by itself
+    // (autoConnect() waits; a running one goes on); false: autoConnect() looks at once, as at a plug-in, unless the
+    // user disconnected. A click's connect() ends the hold too.
+    setHold(on) {
+        this._hold = !!on;
+        if (!on) { this._autoLast = -1e9; this._autoKick(true); }
+    }
+    // Hand the unit to another tab: hold, then end the session (SESSION 0) and let go of every port and the USB
+    // interface (WebUSB's claim is the browser's, one tab at a time). Status idle, why 'another tab'.
+    async yieldUnit(why = 'another tab') {
+        this._hold = true;
+        this._autoDue = null;
+        if (this._running) await this._release(why);
+    }
+
     // stop(), then let go of every port and the USB interface. autoConnect() then waits for the next plug-in.
     async disconnect() {
         this._autoPaused = true;
@@ -485,13 +501,13 @@ export class RemoteFM1 {
     }
 
     async _autoCheck() {
-        if (!this._auto || this._running || this._autoPaused || this._autoBusy) return;
+        if (!this._auto || this._running || this._autoPaused || this._hold || this._autoBusy) return;
         this._autoBusy = true;
         try {
             const pairs = this._autoAccess ? candidatePairs(this._autoAccess, this._match) : [];
             for (const p of pairs) { this._autoKnown.add(p.input.id); this._autoKnown.add(p.output.id); }
             if (!pairs.length) return;                       // nothing FM-1-named: not a byte, no session
-            if (this._running || this._autoPaused) return;
+            if (this._running || this._autoPaused || this._hold) return;
             this._autoLast = this._t();
             this._log(`auto: "${pairs[0].name}" is there: looking for RemoteFM1 quietly`);
             await this.connect({ gesture: false });

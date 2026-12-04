@@ -11,6 +11,7 @@ import { h } from "./sheet.js";
 import { Fm1Link } from "./fm1-link.js";
 import { mountCart } from "./cart.js";
 import { emuNavigator } from "./emu-port.js";
+import { TabFollow, TAB_CHANNEL } from "./tab-follow.js";
 
 export function createFm1(site, mod, { onUnitPorts, keyTouch = true, bleAudio = false } = {}) {
   // keyTouch: the keys' velocity and pressure from a unit with RemoteFM1 0.3.1 (TOUCH; the sheet's "Velocity &
@@ -50,12 +51,29 @@ export function createFm1(site, mod, { onUnitPorts, keyTouch = true, bleAudio = 
   site.on("leds", (levels, green) => remote.setLeds(levels, green));
   site.on("firmware", () => { const s = site.screen(); remote.setFrame(s.seq, s.pixels); });
   addEventListener("pagehide", () => { try { remote.stop(); } catch (_) { /* (closing) */ } });
+  follow(link, remote);
 
   link.on((v, s) => {
     if (s.state !== "connected") { unitKeys = 0; unitButtons = 0; site.panel.releaseAll(); }
     if (onUnitPorts) onUnitPorts(s.ports || null);
   });
   return link;
+}
+
+// the FM-1 follows the tab in use (tab-follow.js): this tab's link goes quiet while another tab has the unit, and a
+// click on Connect / Disconnect here is the user's word for this tab. (No BroadcastChannel, or a hook without
+// yieldUnit: every tab as before.)
+export function follow(link, remote, { channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(TAB_CHANNEL) : null,
+  doc = typeof document !== "undefined" ? document : null, win = typeof window !== "undefined" ? window : null } = {}) {
+  if (!channel || !doc || !win || typeof remote.yieldUnit !== "function" || typeof remote.setHold !== "function") return null;
+  const tf = new TabFollow({ bus: channel, doc, win, onChange: (away) => link.setAway(away),
+    unit: { hold: (on) => remote.setHold(on), yieldUnit: () => remote.yieldUnit("another tab"),
+      busy: () => { const st = remote.status.state; return !!st && st !== "idle" && st !== "error"; } } });
+  const connect = link.connect.bind(link), disconnect = link.disconnect.bind(link);
+  link.connect = () => { tf.take(); return connect(); };
+  link.disconnect = () => { tf.setOff(true); return disconnect(); };
+  link.follow = tf;
+  return tf.start();
 }
 
 // 240 x 240 RGB565 (host order): "Press Play in the browser", for the unit before the engine's first frame
