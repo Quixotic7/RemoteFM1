@@ -2532,5 +2532,29 @@ if (!existsSync(new URL("remotefm1.mjs", BUILT)) || !existsSync(new URL("fakeuni
   ok((await missingEngines(cat, () => true)).length === 0, "engines-check: all built, nothing reported");
 }
 
+// ---- firmware roulette (js/roulette.js): the pools, the chips, no repeats, Downloaded with nothing in it
+{
+  const { narrow, runnable, modeNow, pick, remember, RECENT } = await import("./js/roulette.js");
+  const items = Array.from({ length: 30 }, (_, i) => ({ id: "f" + i, name: "F" + i, categories: [i % 2 ? "Synth" : "Drums"], fav: i < 3, fantasy: i === 4 }));
+  ok(narrow(items, { cat: "Drums" }).every((f) => f.categories.includes("Drums")) && narrow(items, { cat: "Drums" }).length === 15, "roulette: the category chip narrows the pool");
+  ok(narrow(items, { fav: true }).map((f) => f.id).join() === "f0,f1,f2" && narrow(items, { cat: "Fantasy CFW" }).map((f) => f.id).join() === "f4",
+     "roulette: Favourites and Fantasy CFW narrow it too");
+  ok(runnable([{ id: "a", ain: "needs" }, { id: "b", ain: "wants" }, { id: "c" }]).map((f) => f.id).join() === "b,c", "roulette: a firmware that needs audio input is left out");
+  ok(modeNow("down", 0) === "cat" && modeNow("down", 2) === "down" && modeNow("cat", 5) === "cat", "roulette: Downloaded with nothing in it spins the Catalog");
+  let recent = [], repeats = 0, playing = 0;
+  for (let n = 0; n < 200; n++) {
+    let seed = (n * 7919 + 13) % 1000;
+    const f = pick(items, { current: "f" + playing, recent, rand: () => (seed = (seed * 9301 + 49297) % 233280) / 233280 });
+    if (f.id === "f" + playing || recent.slice(-RECENT).includes(f.id)) repeats++;
+    recent = remember(recent, f.id); playing = +f.id.slice(1);
+  }
+  ok(repeats === 0 && recent.length === RECENT, "roulette: never the one playing, never one of the last 20 (200 spins)");
+  const two = items.slice(0, 2);
+  ok(pick(two, { current: "f0", recent: ["f1"] }).id === "f1" && pick(two.slice(0, 1), { current: "f0" }) === null && pick([], {}) === null,
+     "roulette: a small pool still gives one; only the playing one or none gives nothing");
+  ok(pick(items, { recent: items.slice(0, 29).map((f) => f.id), rand: () => 0 }).id === "f0" && pick(items, { recent: items.slice(0, 29).map((f) => f.id), rand: () => 0.99 }).id === "f29",
+     "roulette: the 20 held back are the newest ones (f9..f28 of 29 spun)");
+}
+
 console.log(fails ? `site: ${fails} of ${checks} FAILED` : `site tests passed (${checks})`);
 process.exit(fails ? 1 : 0);

@@ -639,3 +639,44 @@ body.learning #device { cursor: crosshair; }
 /* ---- the firmware browser's tiles (js/fw-browser.js, css/fw-browser.css) in the sheet: the Open a file card under them */
 .sheet .fb { margin-top: 14px; }
 .sheet .fb-file { margin-top: 12px; display: flex; flex-direction: column; }
+
+/* ---- firmware roulette (js/roulette-ui.js): the header's dice brings it up; a big dice, a reel, the two pools */
+.head-btns { display: flex; gap: 8px; align-items: center; }
+.dice-btn svg { width: 22px; height: 22px; }
+.dice-btn.on { background: var(--accent); color: var(--on-accent); }
+.rl { --rl-cell: 56px; --rl-step: 62px; margin: 0 0 14px; padding: 10px; border-radius: 18px; border: 1px solid var(--line);
+  background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--raised); animation: rl-in .22s ease-out; }
+@keyframes rl-in { from { opacity: 0; transform: translateY(-6px); } }
+.rl-row { display: flex; align-items: center; gap: 10px; }
+.rl-die { flex: none; width: 68px; height: 68px; border: 0; border-radius: 18px; cursor: pointer; display: grid; place-items: center;
+  background: var(--accent); color: var(--on-accent); box-shadow: 0 4px 0 rgba(0,0,0,.35); transition: transform .08s; }
+.rl-die:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+.rl-die svg { width: 42px; height: 42px; }
+.rl-die.rolling svg { animation: rl-roll .5s linear infinite; }
+@keyframes rl-roll { to { transform: rotate(360deg); } }
+.rl-reel { flex: 1; height: 68px; border-radius: 13px; background: var(--well); position: relative; overflow: hidden; }
+.rl-reel::after { content: ""; position: absolute; left: 50%; top: 3px; bottom: 3px; width: calc(var(--rl-cell) + 6px); margin-left: calc(var(--rl-cell) / -2 - 3px);
+  border: 2px solid var(--accent); border-radius: 12px; pointer-events: none; }
+.rl-reel.bad::after { border-color: #ff5c5c; }
+.rl-reel.bad { animation: rl-shake .35s; }
+@keyframes rl-shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.rl-strip { position: absolute; top: 6px; left: calc(50% - var(--rl-cell) / 2); display: flex; gap: 6px; will-change: transform; }
+.rl-c { flex: none; width: var(--rl-cell); height: var(--rl-cell); border-radius: 10px; position: relative; overflow: hidden; display: grid; place-items: center; }
+.rl-n { font: 800 10px/1.05 var(--title, sans-serif); color: #fff; text-align: center; padding: 3px; overflow-wrap: anywhere; }
+.rl-c img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.rl-c.drawn img { opacity: 1; }
+.rl-modes { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.rl-mode { display: flex; justify-content: space-between; gap: 10px; min-width: 126px; padding: 6px 12px; border: 0; border-radius: 999px;
+  font-family: inherit; font-size: 13px; font-weight: 700; line-height: 1.1; background: var(--well); color: var(--knob-off); cursor: pointer; }
+.rl-mode b { opacity: .8; }
+.rl-mode.on { background: var(--accent); color: var(--on-accent); }
+.rl-mode.off { opacity: .4; cursor: default; }
+.rl-msg { display: none; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 12px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+.rl-msg.show { display: flex; }
+.rl-msg.ok, .rl-msg.go { background: rgba(61, 220, 132, .12); color: #9EECC0; }
+.rl-msg.bad { background: rgba(255, 92, 92, .14); color: #FFC2C2; }
+.rl-msg.info { background: var(--well); color: var(--knob-off); }
+.rl-spin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: rl-roll .7s linear infinite; }
+.rl-again { margin-left: auto; border: 0; border-radius: 999px; padding: 6px 14px; font-family: inherit; font-size: 13px; font-weight: 700; background: #FFC2C2; color: #3A1717; cursor: pointer; }
+@media (max-width: 480px) { .rl { --rl-cell: 46px; --rl-step: 52px; } .rl-die, .rl-reel { height: 58px; } .rl-die { width: 58px; } .rl-mode { min-width: 0; padding: 6px 10px; font-size: 12px; } }
+@media (prefers-reduced-motion: reduce) { .rl, .rl-reel.bad, .rl-die.rolling svg, .rl-spin { animation: none; } }

@@ -15,7 +15,8 @@ import { RELEASES } from "./library.js";
 import { MHZ_CHOICES, AUTO_START, DEVICE_RANGE, DUAL_CORE, inDeviceRange } from "./cpu.js";
 import { SPEEDS, srcLabel } from "./midi-map.js";
 import { MAX_DIM } from "./skin.js";
-import { FwBrowser } from "./fw-browser.js";
+import { FwBrowser, standIn, FANTASY } from "./fw-browser.js";
+import { Roulette, DICE_ICON } from "./roulette-ui.js";
 
 // ---- icons: FM1VST Look::icon, 16 x 16 boxes
 const ICON = {
@@ -116,7 +117,11 @@ export class Sheet {
         ? h("div", { class: "brand" }, h("span", { class: "mark" }), h("b", {}, "FM-1 Player"), h("span", { class: "ver" }, "RemoteFM1"))
         : h("div", { class: "brand" }, h("button", { class: "icon-btn", "aria-label": "Back", onclick: () => this.show("main"), html: icon("left") }),
             h("b", {}, this.page === "firmware" ? "Firmware" : "About")),
-      h("button", { class: "icon-btn", "aria-label": "Close", onclick: () => this.close(), html: icon("close") }));
+      h("div", { class: "head-btns" },
+        // (the Firmware page) the dice brings firmware roulette up, or puts it away (js/roulette-ui.js)
+        this.page === "firmware" ? h("button", { class: "icon-btn dice-btn" + (this.rlOpen ? " on" : ""), "aria-label": "Firmware roulette", "aria-pressed": String(!!this.rlOpen),
+          title: "Firmware roulette: play one at random", html: DICE_ICON, onclick: () => { this.rlOpen = !this.rlOpen; this.render(); } }) : null,
+        h("button", { class: "icon-btn", "aria-label": "Close", onclick: () => this.close(), html: icon("close") })));
     const keep = this.page === this.lastPage ? this.body.scrollTop : 0;
     this.body.replaceChildren(...(this.page === "firmware" ? this.firmwarePage() : this.page === "about" ? this.aboutPage() : this.mainPage()).filter(Boolean));
     this.body.scrollTop = keep;
@@ -445,6 +450,20 @@ export class Sheet {
         h("input", { type: "file", accept: ".rfm1,.fwsc", hidden: true, onchange: (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (f) { a.openLocalFile(f); this.close(); } } }))],
     });
     this.fwb.refresh();
+    // firmware roulette (the dice in the header brings it up): the tiles' firmwares, narrowed by the browser's chips
+    if (this.rlOpen && !this.rl) {
+      this.rl = new Roulette({
+        items: () => this.fwItems(),
+        downloaded: () => this.downloadedItems(),
+        current: () => { const e = a.state.entry; return !e ? null : e.local && e.rfm1 ? "rfm1:" + e.rfm1.sha256 : e.id; },
+        filters: () => ({ fav: this.fwb.scopeNow() === "fav", cat: this.fwb.filters.cat, fantasyName: FANTASY }),
+        play: (it) => a.rouletteOpen(it),
+        image: (it) => this.fwb.images.get(it.id) || it.image || null,
+        stand: (it) => standIn(it.id || it.name),
+      });
+      this.fwb.el.addEventListener("click", (ev) => { if (ev.target.closest(".fb-chip") && this.rl) this.rl.chips(); });
+    }
+    if (this.rlOpen) this.rl.refresh();
     const fill = () => {
       const q = this.fwb.filters.q.trim(), secs = browseSections(cat.firmwares, { cat: "All", q });
       // the emulated ones (.fwsc) below, folded: open while searching, or with no native match
@@ -466,7 +485,7 @@ export class Sheet {
     if (this.fwbSearch !== this.fwb.search) { this.fwbSearch = this.fwb.search; this.fwb.search.addEventListener("input", () => this.fwbFill && this.fwbFill()); }
     this.fwbFill = fill;
     fill();
-    return [lib.length ? mineHead : null, lib.length ? mine : null, lib.length ? h("h3", { class: "heading" }, "Catalog") : null, this.fwb.el, emuSec,
+    return [this.rlOpen ? this.rl.el : null, lib.length ? mineHead : null, lib.length ? mine : null, lib.length ? h("h3", { class: "heading" }, "Catalog") : null, this.fwb.el, emuSec,
       h("div", { class: "links get-rfm1" }, link(RELEASES, "Get .rfm1 firmwares ↗"), h("span", { class: "muted small" }, " download one, then open it here (or drop it on the page)")),
       h("p", { class: "note" }, "From ", link(cat.hub, "the FM-1 Firmware Hub"), ` (${cat.live ? "live, " : "as of "}${cat.hubUpdated || "snapshot"}), thumbnails from `, link("https://github.com/Quixotic7/RemoteFM1FW/tree/main/catalog", "RemoteFM1FW's catalog"), `. The tiles run natively, compiled from FM1VST's cores, built by their authors or built here as an .rfm1 (`, h("a", { href: "native/" }, "how to publish yours"), `; the Hub's newer release, where there is one, is under Emulated); every firmware also runs emulated on `,
         link(cat.credits.fm1emu.source, "fm1-emu"), ", its package fetched from where the Hub points (RemoteFM1's from this site).")];
@@ -478,9 +497,17 @@ export class Sheet {
       const v = cardView(f, "native"), runsEmu = v.engine ? v.engine === "emu" : f.defaultEngine === "emu";
       const note = [v.note, runsEmu && DUAL_CORE.has(f.id) ? "CPU-heavy" : null, usesAin(f) ? "audio in" : null,
         f.native && f.native.by === "author" ? "by its author" : null].filter(Boolean).join(" · ");
-      return { id: f.id, name: f.name, version: v.version, engine: v.engine, author: f.author, tag: f.tag, desc: f.what,
+      return { id: f.id, name: f.name, version: v.version, engine: v.engine, author: f.author, tag: f.tag, desc: f.what, ain: (f.rfm1 && f.rfm1.ain) || null,
         categories: f.categories, fantasy: fantasyCfw(f), fav: favs.has(f.id), current: a.isCurrent(f), image: f.image || null, note };
     });
+  }
+  // roulette's Downloaded: the tiles' firmwares played in this browser (an autosave) and the visitor's .rfm1 files
+  async downloadedItems() {
+    const a = this.app, played = await a.playedIds(), favs = this.favs();
+    const tiles = this.fwItems().filter((f) => played.has(f.id));
+    const mine = (a.library || []).map((e) => ({ key: "rfm1:" + e.rfm1.sha256, sha: e.rfm1.sha256, id: e.id, name: e.name, version: e.version,
+      categories: e.categories, fantasy: fantasyCfw(e), ain: e.rfm1.ain || null, fav: favs.has(e.id) }));
+    return [...tiles, ...mine];
   }
   // the favourites (this browser's: localStorage)
   favs() { try { return new Set(JSON.parse(localStorage.getItem("fm1player.favourites") || "[]")); } catch (_) { return new Set(); } }
