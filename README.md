@@ -383,3 +383,9 @@ Hügelton Instruments), both MPL-2.0. Everything else (the site, `host/`, the to
 firmware's versions before 0.2 (on TransitFM1, from [Dinghy](https://github.com/zvenson/dinghy) and
 [Felucca](https://github.com/hugelton/Felucca)). See [LICENSING.md](LICENSING.md) for who made what. "M-VAVE" and
 "FM-1" belong to their owners; RemoteFM1 is not made or endorsed by them.
+
+## Tips
+
+https://ko-fi.com/quixotic7
+
+I make this as a hobby and for the love of the community. This is my hobby not a job and I don't expect tips. 
