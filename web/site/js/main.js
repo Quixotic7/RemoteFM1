@@ -881,6 +881,20 @@ const app = {
   get library() { return state.library.map((r) => library.entryOf(r)); },
   isCurrent: (e) => sameEntry(state.entry, e) || (!!state.entry && !state.entry.local && !e.local && state.entry.id === e.id),
   openRfm1(sha) { const e = libEntry(sha); if (e) openFirmware(e); },
+  // firmware roulette (js/roulette-ui.js): the ids played in this browser (an autosave), and a pick played; one that
+  // can't start puts the firmware before it back (the owner's d7: the one playing keeps playing)
+  async playedIds() { return new Set((await saves.listAll()).filter((r) => r.name === saves.AUTOSAVE).map((r) => r.fw)); },
+  async rouletteOpen(it) {
+    const prev = state.entry, prevEngine = state.wantEngine;
+    const e = it.sha ? libEntry(it.sha) : findEntry(it.id);
+    if (!e) return { ok: false, error: `${it.name} is not here any more.` };
+    await openFirmware(e, it.sha ? null : it.engine || null);
+    if (state.running && state.entry === e && state.engine === "mock") {
+      if (prev && prev !== e) await openFirmware(prev, prevEngine);
+      return { ok: false, error: `Couldn't get ${it.name}.${prev && prev !== e ? ` ${prev.name} keeps playing.` : ""}` };
+    }
+    return { ok: true };
+  },
   async removeRfm1(sha) {
     const e = libEntry(sha);
     try { await library.remove(sha); } catch (err) { toast(err.message || String(err), "bad"); return; }
