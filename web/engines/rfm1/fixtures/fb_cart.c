@@ -19,8 +19,10 @@ static const int32_t LAYOUT[] = { 115384, 0, 4, 8, 12, 16, 44, 48, 75, 102, 146,
 #define MAX_W 480
 #define MAX_H 320
 static uint16_t wide[MAX_W * MAX_H];
-static struct { uint32_t magic, version, max_w, max_h, width, height, stride, px_addr, writes, flags; } fb = {
-    0x31424652u, 1, MAX_W, MAX_H, 240, 240, 240, 0, 0, 0 };
+typedef struct { uint32_t magic, version, max_w, max_h, width, height, stride, px_addr, writes, flags; } rfb1_t;
+// the cart's own state (live) is copied into the record only when rfm1_fb() is called, as Felucca Unleashed 0.39
+// does: the host has to call rfm1_fb() again to see a size change or new writes
+static rfb1_t live = { 0x31424652u, 1, MAX_W, MAX_H, 240, 240, 240, 0, 0, 0 }, fb;
 static int32_t resizes, refused, dirty = 1;
 
 EXPORT("rfm1_version") int32_t rfm1_version(void) { return 1; }
@@ -37,17 +39,17 @@ EXPORT("rfm1_alloc") int32_t rfm1_alloc(int32_t n) { uint32_t p = (arena_at + 15
 EXPORT("rfm1_free") void rfm1_free(int32_t p) { (void)p; }
 EXPORT("rfm1_options") void rfm1_options(int32_t a, int32_t b, int32_t c, int32_t d) { (void)a; (void)b; (void)c; (void)d; }
 EXPORT("rfm1_boot_options") int32_t rfm1_boot_options(int32_t a, int32_t b, int32_t c) { (void)a; (void)b; (void)c; return 1; }
-EXPORT("rfm1_init") void rfm1_init(int32_t demo) { (void)demo; fb.px_addr = (uint32_t)wide; }
+EXPORT("rfm1_init") void rfm1_init(int32_t demo) { (void)demo; live.px_addr = (uint32_t)wide; }
 EXPORT("rfm1_tick") void rfm1_tick(int32_t ms) { (void)ms; }
 EXPORT("rfm1_idle") void rfm1_idle(void) {}
 
-EXPORT("rfm1_fb") int32_t rfm1_fb(void) { return (int32_t)&fb; }
+EXPORT("rfm1_fb") int32_t rfm1_fb(void) { fb = live; return (int32_t)&fb; }
 // the sizes of the tests' manifest ("screens"): 480x272, 400x240, 320x240, 480x320, 240x240
 EXPORT("rfm1_fb_resize") int32_t rfm1_fb_resize(int32_t w, int32_t h) {
     int ok = (w == 480 && h == 272) || (w == 400 && h == 240) || (w == 320 && h == 240) || (w == 480 && h == 320) || (w == 240 && h == 240);
     if (!ok) { refused++; return 0; }
-    fb.width = (uint32_t)w; fb.height = (uint32_t)h; fb.stride = (uint32_t)w;
-    fb.flags = (w == 240 && h == 240) ? 0 : 1;
+    live.width = (uint32_t)w; live.height = (uint32_t)h; live.stride = (uint32_t)w;
+    live.flags = (w == 240 && h == 240) ? 0 : 1;
     resizes++; dirty = 1;
     return 1;
 }
@@ -66,7 +68,7 @@ static void draw(uint16_t *px, int W, int H, int stride) {
 EXPORT("rfm1_frame") void rfm1_frame(void) {
     if (!dirty) return;
     dirty = 0;
-    if (fb.flags & 1) { draw(wide, (int)fb.width, (int)fb.height, (int)fb.stride); fb.writes++; }
+    if (live.flags & 1) { draw(wide, (int)live.width, (int)live.height, (int)live.stride); live.writes++; }
     else { draw((uint16_t *)(panel + 148), 240, 240, 240); (*(volatile uint32_t *)(panel + 115348))++; }
 }
 EXPORT("rfm1_audio") void rfm1_audio(int32_t out, int32_t frames) { int16_t *o = (int16_t *)out; for (int i = 0; i < 2 * frames; i++) o[i] = 0; }

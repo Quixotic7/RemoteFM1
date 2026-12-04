@@ -695,7 +695,8 @@ class Rfm1Engine {
         this._info = this.readInfo();
     }
 
-    // wide screens: the record checked once after init (RFB1, version 1, in memory); the sizes offered: the manifest's
+    // wide screens: the record checked after init (RFB1, version 1, in memory; read again through rfm1_fb() on every
+    // screen read, screenFb); the sizes offered: the manifest's
     // within the record's max, else [max_w, max_h]; none (null) when only 240x240 is left
     openFb() {
         if (!this.file.fb) return;
@@ -899,7 +900,10 @@ class Rfm1Engine {
     screenFb() {
         const out0 = () => ({ seq: this.scrN, pixels: this.screenCopy || new Uint16Array(LCD_PIXELS), width: this.scrW, height: this.scrH });
         if (this.disposed) return out0();
-        const p = this.fbAt, dv = this.rt.dv;
+        // rfm1_fb() called on every read: a core may fill the record in that call (Felucca Unleashed 0.39 does)
+        const dv = this.rt.dv, q0 = this.call("rfm1_fb") >>> 0;
+        if (this.dead) return out0();
+        const p = this.inMem(q0, FB_SIZE) && this.word(q0) === FB_MAGIC ? (this.fbAt = q0) : this.fbAt;
         let wide = (this.word(p + 36) & 1) === 1, w = LCD_W, h = LCD_W, stride = LCD_W, at = 0;
         if (wide) {
             w = this.word(p + 16); h = this.word(p + 20); stride = this.word(p + 24); at = this.word(p + 28);
