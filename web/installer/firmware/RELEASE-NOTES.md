@@ -1,3 +1,31 @@
+# RemoteFM1 0.4.1
+
+Released 2026-12-05, built and signed on GitHub with `tools/hub_build.sh 0.4.1` (docs/RELEASING.md). It replaces 0.4.0.
+The two packages install as `FM-1_72000401`, the Wi-Fi one as `FM-1_729000401`.
+
+| Package | sha256 |
+| --- | --- |
+| `remote-0.4.1.fwsc`, USB + Bluetooth MIDI (the default) | `0e1d4929f31117d38fa9648f0156476ce09a8db867ea97797ba35a81ae13bae2` |
+| `remote-usb-0.4.1.fwsc`, USB only | `b19f5c2c7cbe3898a1fdd4842c4145938a1c878842a588002fbf39ccfeab8587` |
+| `remote-wifi-0.4.1.fwsc`, Wi-Fi, for an Ableton Move | `3720ac557369268a3f6d73fae2b0bf249c64e85c86b3705a54d4dadf206657c0` |
+
+## What changed from 0.4.0
+
+- **A BLUETOOTH row in the settings** (HOME held; the USB + Bluetooth package), for an FM-1 that no phone or
+  computer finds over Bluetooth:
+  - **Its state, big:** READY, LINKED (a device holds the link without listening, which hides the FM-1 from
+    everything else), CONNECTED, OFF, STARTING, RESTARTING or STUCK, and the name it advertises ("FM-1 3B9C").
+  - **OCT- RESTART** lets every Bluetooth link go and advertises again a second later. When Bluetooth was left off
+    (it stays off at the start after a Bluetooth crash), it starts it.
+  - **OCT+ twice, RECALIBRATE:** forgets the radio's saved calibration; the address and the pairings stay. Power
+    off and on (or RESTART, when Bluetooth is off) and it is measured again.
+  - OCT- + OCT+ together is still the panic.
+- The README has a "The FM-1 is not found over Bluetooth" table: what each state means and what to try.
+- **Two hosts no longer fight over one FM-1.** When a second app, browser tab or plugin takes the FM-1, the first
+  one now goes quiet and the site shows "FM-1 in use elsewhere"; using that tab again takes the FM-1 back. Hosts
+  older than this release behave as before (docs/PROTOCOL.md, host id).
+- Otherwise the packages work as 0.4.0 did. Your cartridges, loops and settings stay.
+
 # RemoteFM1 0.4.0
 
 Released 2026-11-19, built and signed on GitHub with `tools/hub_build.sh 0.4.0` (docs/RELEASING.md). It replaces 0.3.6.

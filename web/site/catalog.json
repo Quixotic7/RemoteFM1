@@ -1,6 +1,6 @@
 {
  "about": "Built by web/site/tools/build_catalog.mjs from the FM-1 Firmware Hub's catalog, FM1VST's cores, RemoteFM1's own release (web/installer/releases.json) and the site's .rfm1 files (data/site-rfm1.json). Edit those, not this file.",
- "generated": "2026-11-20",
+ "generated": "2026-12-05",
  "hubUpdated": "2026-10-18 17:01 UTC",
  "hubSource": "snapshot",
  "hub": "https://thefirmwarehub.com/",
@@ -245,7 +245,8 @@
     "sha256": "2ae21d67e95bb5f47675c9200aa3edf311944adb2e3bb2ec7118685e8d069e2a",
     "size": 610113,
     "product": "FM-1_950"
-   }
+   },
+   "image": "img/tiles/cs1.png"
   },
   {
    "id": "ctl",
@@ -310,7 +311,8 @@
     "sha256": "4e907044a7bda340317fc910d33a0e006eb4d587e08d8980de74d7edcca3ca8e",
     "size": 610110,
     "product": "FM-1_993"
-   }
+   },
+   "image": "img/tiles/dinghy.png"
   },
   {
    "id": "duell",
@@ -417,7 +419,8 @@
     "size": 609657,
     "product": "FM-1_701"
    },
-   "nativeGated": "bundled recordings, redistribution unverified"
+   "nativeGated": "bundled recordings, redistribution unverified",
+   "image": "img/tiles/fart.png"
   },
   {
    "id": "felucca",
@@ -493,7 +496,8 @@
     "sha256": "efb516a7131d12eb5c008ff9af5a380d07e82eb1040bd03990f28d1233417e28",
     "size": 609662,
     "product": "FM-1_909"
-   }
+   },
+   "image": "img/tiles/salt.png"
   },
   {
    "id": "felucca8",
@@ -643,7 +647,8 @@
     "size": 610265,
     "product": "FM-1_907"
    },
-   "nativeGated": "Juno-106 patch data"
+   "nativeGated": "Juno-106 patch data",
+   "image": "img/tiles/fm106.png"
   },
   {
    "id": "fm1quest",
@@ -676,7 +681,8 @@
     "sha256": "9c29c3e72e4380c478faf68f77e418c05f2a8ae2dc08bdce8d84fd6619130a64",
     "size": 610019,
     "product": "FM-1_900"
-   }
+   },
+   "image": "img/tiles/fm1quest.png"
   },
   {
    "id": "chord",
@@ -708,7 +714,8 @@
     "sha256": "e2d06d0bfd4cd93bb0913494496a526775cb4661a3f2973818c4dd696807d145",
     "size": 609851,
     "product": "FM-1_903"
-   }
+   },
+   "image": "img/tiles/chord.png"
   },
   {
    "id": "fmini",
@@ -777,7 +784,8 @@
     "sha256": "e3ad1a765b7b564f79eff5c7259fd789ecbca9d7ded57533d79f0b11a40144bc",
     "size": 610110,
     "product": "FM-1_961"
-   }
+   },
+   "image": "img/tiles/fomajam.png"
   },
   {
    "id": "fomni",
@@ -892,7 +900,8 @@
     "sha256": "817845fb4a6f6f232693bd4e643874fdad1ba36775acbbf53a1695421abdb57f",
     "size": 609657,
     "product": "FM-1_7010007"
-   }
+   },
+   "image": "img/tiles/fumi.png"
   },
   {
    "id": "ghoulbox",
@@ -1073,7 +1082,8 @@
     "sha256": "c382e334057bd107294940e456e5c1140754917ba152a1958af3aa1696333588",
     "size": 610133,
     "product": "FM-1_910"
-   }
+   },
+   "image": "img/tiles/jangada.png"
   },
   {
    "id": "jiant",
@@ -1186,7 +1196,8 @@
     "sha256": "b55d471fd179008511dfea032530750f0692d5be8eab263970f5c3c2162b53ea",
     "size": 610086,
     "product": "FM-1_910"
-   }
+   },
+   "image": "img/tiles/maku.png"
   },
   {
    "id": "mc1",
@@ -1218,7 +1229,8 @@
     "sha256": "a09e763e6000f25dec63eb5feeb6251389dce33bf5abe2eb4746f1f1c7091ab5",
     "size": 610089,
     "product": "FM-1_900"
-   }
+   },
+   "image": "img/tiles/mc1.png"
   },
   {
    "id": "melodee",
@@ -1293,7 +1305,8 @@
     "sha256": "82715d6ee18c8b12c287d614c131a4fb37f8606d811ae23301f1cd42bd4548c3",
     "size": 609657,
     "product": "FM-1_5000201"
-   }
+   },
+   "image": "img/tiles/min1.png"
   },
   {
    "id": "minitone",
@@ -1395,7 +1408,8 @@
     "size": 610035,
     "product": "FM-1_900"
    },
-   "nativeGated": "game art"
+   "nativeGated": "game art",
+   "image": "img/tiles/nmsfm.png"
   },
   {
    "id": "noizdemons",
@@ -1427,7 +1441,8 @@
     "sha256": "b1c14859d45bd8ea1d5ea6ca630083e2a647178f1a45b33865e92da7a01e9b8a",
     "size": 610086,
     "product": "FM-1_900"
-   }
+   },
+   "image": "img/tiles/noizdemons.png"
   },
   {
    "id": "obervave",
@@ -1579,7 +1594,8 @@
     "sha256": "2de2d2e7d0d375ac67c01400ff4f692b11e67bd34fd95aa2963589c0a25370f4",
     "size": 610113,
     "product": "FM-1_981"
-   }
+   },
+   "image": "img/tiles/gammawave.png"
   },
   {
    "id": "polly",
@@ -1612,7 +1628,8 @@
     "sha256": "2dea2914b4628f075cf3605fae7a75afc03a4b2ae2d7823d8ccf4bf16dd986c7",
     "size": 610136,
     "product": "FM-1_3000500"
-   }
+   },
+   "image": "img/tiles/polly.png"
   },
   {
    "id": "purplemonkey",
@@ -1691,7 +1708,7 @@
   {
    "id": "remotefm1",
    "name": "RemoteFM1",
-   "version": "0.4.0",
+   "version": "0.4.1",
    "author": "Quixotic7",
    "authorFull": "Quixotic7",
    "category": "Other",
@@ -1703,7 +1720,7 @@
    "license": "MPL-2.0",
    "source": "https://github.com/Quixotic7/RemoteFM1",
    "repo": "Quixotic7/RemoteFM1",
-   "release": "https://github.com/Quixotic7/RemoteFM1/releases/tag/v0.4.0",
+   "release": "https://github.com/Quixotic7/RemoteFM1/releases/tag/v0.4.1",
    "site": null,
    "play": null,
    "beta": false,
@@ -1713,8 +1730,8 @@
    "defaultEngine": "emu",
    "native": null,
    "emu": {
-    "pkg": "../installer/firmware/remote-0.4.0.fwsc",
-    "sha256": "27e4e4e523098c2480391636572e047f9076b96a91c77f4998a83b94bee67cbe",
+    "pkg": "../installer/firmware/remote-0.4.1.fwsc",
+    "sha256": "0e1d4929f31117d38fa9648f0156476ce09a8db867ea97797ba35a81ae13bae2",
     "size": 614938,
     "product": null,
     "from": "site"
@@ -1793,7 +1810,8 @@
     "sha256": "07e55714999f5c220f4c815c2c3f2b8f8148ca9e31c77e68fc3611fe99f40733",
     "size": 610110,
     "product": "FM-1_962"
-   }
+   },
+   "image": "img/tiles/shineon.png"
   },
   {
    "id": "skiff",
@@ -1901,7 +1919,8 @@
     "sha256": "a54e9d815db8502565023b11977f83da2fa9bcbdf824ee64ec67d81d601e4cd3",
     "size": 610019,
     "product": "FM-1_925"
-   }
+   },
+   "image": "img/tiles/sloopbanks.png"
   },
   {
    "id": "floyd",
@@ -1933,7 +1952,8 @@
     "sha256": "d70301ad3e1f67a71792a2644829658a8570eceb0681ba2ac6eb41d771cc7560",
     "size": 609802,
     "product": "FM-1_924"
-   }
+   },
+   "image": "img/tiles/floyd.png"
   },
   {
    "id": "sloopdx",
@@ -1968,7 +1988,8 @@
     "size": 610130,
     "product": "FM-1_940"
    },
-   "nativeGated": "the Hügelton icon atlas"
+   "nativeGated": "the Hügelton icon atlas",
+   "image": "img/tiles/sloopdx.png"
   },
   {
    "id": "speak37",
@@ -2080,7 +2101,8 @@
     "sha256": "094c0438ebb91175271680a5d284531d7ca563af3666b22ea3428dc62b41e175",
     "size": 609680,
     "product": "FM-1_9000100"
-   }
+   },
+   "image": "img/tiles/tribe.png"
   },
   {
    "id": "tuna",
@@ -2177,7 +2199,8 @@
     "sha256": "e9529deb7ff626ee64b08fe06a550e39cd2a99c3cc1697bfcb65828f030cf22d",
     "size": 609849,
     "product": "FM-1_910"
-   }
+   },
+   "image": "img/tiles/waveloop.png"
   },
   {
    "id": "winampfm",
@@ -2210,7 +2233,8 @@
     "sha256": "32a78b18132be64b83557886f9fc1c8c4419adb8932a2b8bc83bb5fb7e681b0b",
     "size": 610019,
     "product": "FM-1_900"
-   }
+   },
+   "image": "img/tiles/winampfm.png"
   },
   {
    "id": "x0x",
@@ -2276,7 +2300,8 @@
     "sha256": "b343c135779c1de933d655236b14628103816036e170d65faed706aba620dcaa",
     "size": 609680,
     "product": "FM-1_987010100"
-   }
+   },
+   "image": "img/tiles/x0xrmx.png"
   },
   {
    "id": "zp12",
@@ -2308,7 +2333,8 @@
     "sha256": "dd05aec856d37b6a76355dc5dcf57b8103936dff9cfc2515576d8212090e299e",
     "size": 610110,
     "product": "FM-1_974"
-   }
+   },
+   "image": "img/tiles/zp12.png"
   }
  ]
 }
