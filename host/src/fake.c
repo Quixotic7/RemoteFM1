@@ -33,6 +33,7 @@ struct rfm_fake {
     uint32_t now;
     uint64_t busy_us[2];                                /* the simulated wire: busy until (us) */
     int session;                                        /* 0, 1 + link */
+    uint32_t owner;                                     /* its SESSION start's host id (cfg.host_id) */
     uint32_t touch, touch_msgs;                         /* TOUCH's flags in this session; TOUCHes taken */
     uint32_t keepalive_ms, last_rx, last_panel_r;
     uint8_t shadow[RFM_W * RFM_H * 2];
@@ -102,6 +103,7 @@ void rfm_fake_cfg_default(rfm_fake_cfg_t *c)
     c->midi_in = 1;
     c->touch = 1;
     c->audio = 1;
+    c->host_id = 1;
 }
 
 static void show(rfm_fake_t *f)
@@ -197,15 +199,15 @@ static void send_master(rfm_fake_t *f)
 static void send_panel_r(rfm_fake_t *f, int link)
 {
     rfm_panel_r_t p;
-    uint8_t b[RFM_PANEL_LEN];
+    uint8_t b[RFM_PANEL_LEN_OWNER];
     p.keys = f->keys;
     p.buttons = (uint16_t)f->buttons;
     memcpy(p.enc, f->enc, sizeof p.enc);
     p.master = f->master;
     p.battery_mv = 3900;
     p.flags = (uint8_t)(f->session ? RFM_PANEL_F_SESSION | (uint32_t)f->touch << 1 : 0u);
-    rfm_build_panel_r(b, &p);
-    reply(f, link, RFM_PANEL_R, b, RFM_PANEL_LEN);
+    p.owner = f->session ? f->owner : 0u;
+    reply(f, link, RFM_PANEL_R, b, f->cfg.host_id ? rfm_build_panel_r_owner(b, &p) : rfm_build_panel_r(b, &p));
     f->st.panel_r++;
     f->last_panel_r = f->now;
 }
@@ -505,7 +507,7 @@ static void on_msg(void *ctx, uint8_t cmd, const uint8_t *b, uint32_t n)
                  RFM_CAP_LED5 | (f->cfg.hold ? RFM_CAP_HOLD : 0u) | (f->cfg.midi_in ? RFM_CAP_MIDI_IN : 0u) |
                  (f->cfg.touch ? RFM_CAP_TOUCH : 0u) | (f->cfg.audio ? RFM_CAP_BLE_AUDIO : 0u) |
                  (f->cfg.tcp ? RFM_CAP_WIFI | RFM_CAP_PANEL_EV | RFM_CAP_NET_FRAMES : 0u) |
-                 (f->cfg.wifi ? RFM_CAP_WIFI : 0u);
+                 (f->cfg.wifi ? RFM_CAP_WIFI : 0u) | (f->cfg.host_id ? RFM_CAP_HOST_ID : 0u);
         h.max_in_flight = RFM_FRAMES_IN_FLIGHT;
         h.session = f->session ? 1 : 0;
         strncpy(h.fw_ver, "m1-fake", 8);
@@ -516,11 +518,22 @@ static void on_msg(void *ctx, uint8_t cmd, const uint8_t *b, uint32_t n)
     case RFM_SESSION: {
         int start;
         uint32_t ka;
+        uint32_t id, was, old_link, old_owner;
         if (rfm_parse_session(b, n, &start, &ka))
             break;
+        id = f->cfg.host_id ? rfm_parse_session_host(b, n) : 0u;
+        if (!start && id && f->session && f->owner && id != f->owner) {   /* (another host letting go: left) */
+            f->st.end_refused++;
+            reply(f, link, RFM_ACK, NULL, 0);
+            break;
+        }
         audio_end(f, 0);
+        was = (uint32_t)f->session;
+        old_link = was ? was - 1u : 0u;
+        old_owner = f->owner;
         if (start) {
             f->session = 1 + link;
+            f->owner = id;
             f->touch = 0;                               /* (TOUCH: every session starts without it) */
             f->keepalive_ms = ka;
             memset(f->shadow, 0, sizeof f->shadow);
@@ -533,6 +546,11 @@ static void on_msg(void *ctx, uint8_t cmd, const uint8_t *b, uint32_t n)
             f->st.sessions_started++;
             reply(f, link, RFM_ACK, NULL, 0);
             send_panel_r(f, link);
+            if (f->cfg.host_id && was && old_owner != id) {   /* another host's: it hears so on its own link */
+                f->st.taken++;
+                if ((int)old_link != link)
+                    send_panel_r(f, (int)old_link);
+            }
             send_master(f);
         } else {
             if (f->session)
@@ -909,6 +927,7 @@ void rfm_fake_trs(rfm_fake_t *f, const uint8_t *msgs, uint32_t n)
         reply(f, f->session - 1, RFM_MIDI_IN, b, len);
 }
 int rfm_fake_session(const rfm_fake_t *f) { return f->session; }
+uint32_t rfm_fake_owner(const rfm_fake_t *f) { return f->session ? f->owner : 0u; }
 const uint8_t *rfm_fake_shadow(const rfm_fake_t *f) { return f->shadow; }
 const uint8_t *rfm_fake_panel(const rfm_fake_t *f) { return f->panel; }
 int rfm_fake_holding(const rfm_fake_t *f) { return f->held; }

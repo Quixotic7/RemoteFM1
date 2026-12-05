@@ -18,7 +18,7 @@
 
 const KIND_SX = 0, KIND_BK = 1;
 const TRANSPORTS = { auto: 0, midi: 1, bulk: 2 };
-const S_DISCOVER = 0, S_STARTING = 1, S_ACTIVE = 2, S_STOPPING = 3, S_STOPPED = 4;
+const S_DISCOVER = 0, S_STARTING = 1, S_ACTIVE = 2, S_STOPPING = 3, S_STOPPED = 4, S_TAKEN = 5;
 const EV_KEY = 1, EV_BUTTON = 2, EV_ENC = 3, EV_MASTER = 4, EV_PRESS = 5;
 export const CAP_TOUCH = 0x400;      // HELLO_R caps bit10 (RemoteFM1 0.3.1): the keys' velocity and pressure (TOUCH)
 export const CAP_BLE_AUDIO = 0x800;  // HELLO_R caps bit11 (RemoteFM1 0.3.6): Bluetooth audio (AUDIO_MODE / AUDIO)
@@ -32,7 +32,14 @@ const STAT_NAMES = ['frames', 'msgs', 'tiles', 'rects', 'body_bytes', 'wire_byte
     'wire_in_flight', 'reduced', 'refined', 'inexact', 'lossy', 'hold', 'held', 'midi_in', 'midi_in_bytes',
     'midi_in_bad', 'touch_sent', 'touch', 'audio', 'audio_rate', 'audio_blocks', 'audio_wire', 'audio_dropped',
     'audio_buffer_ms', 'audio_fill_ms', 'audio_unit_blocks', 'audio_lost', 'audio_underruns', 'audio_skipped',
-    'slow', 'rate', 'tcp', 'panel_ev', 'panel_ev_bad', 'draw_us_max', 'panel_r_gap_max', 'reset_reason'];
+    'slow', 'rate', 'tcp', 'panel_ev', 'panel_ev_bad', 'draw_us_max', 'panel_r_gap_max', 'reset_reason', 'taken', 'owner'];
+
+function randomId() {
+    const a = new Uint32Array(1);
+    if (globalThis.crypto && globalThis.crypto.getRandomValues) globalThis.crypto.getRandomValues(a);
+    else a[0] = (Math.random() * 0x100000000) >>> 0;
+    return a[0] || 1;
+}
 
 // A port that may be an FM-1: its name says so. Updater ports are never touched (as host/src/macos/coremidi.c).
 export function isCandidatePortName(name) {
@@ -121,6 +128,9 @@ export class RemoteFM1 {
         this._autoKnown = new Set();         // candidate port ids seen connected (a new one is a plug-in)
         this._autoPaused = false;            // disconnect() by the user: no auto-connect until the next plug-in
         this._hold = false;                  // setHold(true): no session starts by itself (another tab has the unit)
+        // the host id in SESSION (RemoteFM1 units with HOST_ID): this page's own, so a unit another host (a VST,
+        // another tab) has taken says so (status 'taken') instead of the two fighting; opts.hostId, else random
+        this.hostId = (this.opts.hostId >>> 0) || randomId();
         this._autoDue = null; this._autoLast = -1e9; this._autoTimer = null; this._autoBusy = false;
         this._frame = null;                  // the last frame given (applied when the module is up)
         this._frameSeq = undefined;
@@ -183,7 +193,7 @@ export class RemoteFM1 {
         if (this._running) {
             if (gesture && this._quiet) { this._quiet = false; this._setStatus({ quiet: false }); }
             if (gesture) await this._widen();
-            if (this._M && this._M._rw_state() === S_STOPPED) this._M._rw_restart(this._t());
+            if (this._M && (this._M._rw_state() === S_STOPPED || this._M._rw_state() === S_TAKEN)) this._M._rw_restart(this._t());
             return true;
         }
         this._running = true;
@@ -222,6 +232,7 @@ export class RemoteFM1 {
             M._rw_set_ble_hold(this.opts.bleHold == null ? -1 : this.opts.bleHold ? 1 : 0);
             M._rw_set_ble_audio(this.opts.bleAudio ? 1 : 0);
             M._rw_set_audio_opts(this.opts.audioBlack ? 1 : 0, this.opts.audioBufferMs | 0);
+            if (typeof M._rw_set_host_id === 'function') M._rw_set_host_id(this.hostId >>> 0);
             if (M._rw_init(this.opts.fps | 0, TRANSPORTS[this.opts.transport] ?? 0, this.opts.keepaliveMs | 0,
                 this.opts.budget | 0, np)) throw new Error('out of memory');
             M._free(np);
@@ -339,7 +350,11 @@ export class RemoteFM1 {
     // user disconnected. A click's connect() ends the hold too.
     setHold(on) {
         this._hold = !!on;
-        if (!on) { this._autoLast = -1e9; this._autoKick(true); }
+        if (on) return;
+        this._autoLast = -1e9;
+        this._autoKick(true);
+        // another host has the unit (status 'taken') and this tab is in use again: take it back
+        if (this._M && this._running && this._M._rw_state() === S_TAKEN && !this._autoPaused) this._M._rw_restart(this._t());
     }
     // Hand the unit to another tab: hold, then end the session (SESSION 0) and let go of every port and the USB
     // interface (WebUSB's claim is the browser's, one tab at a time). Status idle, why 'another tab'.
@@ -667,6 +682,12 @@ export class RemoteFM1 {
         }
         if (st === S_STARTING) { this._releasePanel(); this._setStatus({ state: 'starting', why, fps: 0 }); return; }
         if (st === S_STOPPING) { this._setStatus({ state: 'stopping', why }); return; }
+        if (st === S_TAKEN) {           // another host (a VST, another window) started its session: quiet until asked
+            this._wasActive = false;
+            this._releasePanel();
+            this._setStatus({ state: 'taken', why, fps: 0, audio: false });
+            return;
+        }
         if (st === S_STOPPED) {
             this._wasActive = false;
             this._releasePanel();

@@ -68,6 +68,7 @@ EMSCRIPTEN_KEEPALIVE void fk_drop_acks(rfm_fake_t *f, uint32_t n) { rfm_fake_dro
 EMSCRIPTEN_KEEPALIVE void fk_drop_midi(rfm_fake_t *f, uint32_t n) { rfm_fake_drop_midi(f, n); }
 
 EMSCRIPTEN_KEEPALIVE int fk_session(rfm_fake_t *f) { return rfm_fake_session(f); }
+EMSCRIPTEN_KEEPALIVE uint32_t fk_owner(rfm_fake_t *f) { return rfm_fake_owner(f); }
 EMSCRIPTEN_KEEPALIVE const uint8_t *fk_shadow(rfm_fake_t *f) { return rfm_fake_shadow(f); }   /* 240*240*2, BE */
 EMSCRIPTEN_KEEPALIVE const uint8_t *fk_panel(rfm_fake_t *f) { return rfm_fake_panel(f); }     /* what it shows */
 EMSCRIPTEN_KEEPALIVE int fk_holding(rfm_fake_t *f) { return rfm_fake_holding(f); }

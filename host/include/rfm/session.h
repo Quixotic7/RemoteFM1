@@ -82,7 +82,10 @@ extern "C" {
 #endif
 
 enum { RFM_T_AUTO = 0, RFM_T_MIDI = 1, RFM_T_BULK = 2, RFM_T_TCP = 3 };
-enum { RFM_S_DISCOVER = 0, RFM_S_STARTING, RFM_S_ACTIVE, RFM_S_STOPPING, RFM_S_STOPPED };
+/* TAKEN (units with RFM_CAP_HOST_ID): another host started a session with the unit (a PANEL_R names another host
+ * id). This session sends nothing more and starts nothing by itself (a host fighting for the unit would take it back
+ * every few hundred ms); rfm_session_restart takes the unit again (the user's choice: a click, a tab brought up) */
+enum { RFM_S_DISCOVER = 0, RFM_S_STARTING, RFM_S_ACTIVE, RFM_S_STOPPING, RFM_S_STOPPED, RFM_S_TAKEN };
 #define RFM_MAX_LINKS 16
 #define RFM_BLE_FPS 20u                                 /* Bluetooth pacing (above) */
 #define RFM_BLE_WIRE_CAP 2048u                          /* framed TILES bytes unacknowledged (3.4 KB measured clean) */
@@ -144,6 +147,10 @@ typedef struct {
      * (RFM_SLOW_WIRE_CAP_DEFAULT); 0: the default */
     int slow_link;
     uint32_t slow_bps, slow_wire_cap;
+    /* the host's id in SESSION (units with RFM_CAP_HOST_ID; docs/PROTOCOL.md section 2): any number but 0, one per
+     * host (a process, a browser tab), the same for its start and its end. 0 (the default): one is made up from the
+     * session's address and the clock at its first SESSION. Another host's id in PANEL_R: RFM_S_TAKEN */
+    uint32_t host_id;
 } rfm_session_cfg_t;
 void rfm_session_cfg_default(rfm_session_cfg_t *c);
 
@@ -196,6 +203,8 @@ typedef struct {
     uint32_t draw_us_max;                               /* the longest draw_us a FRAME_ACK gave */
     uint32_t panel_r_gap_max;                           /* the longest ms between PANEL_Rs in an active session */
     uint32_t reset_reason;                              /* the last shadow reset's reason (FRAME_ACK bits 4..7) */
+    uint32_t taken;                                     /* times another host took the unit (RFM_S_TAKEN) */
+    uint32_t owner;                                     /* the host id the unit last named in PANEL_R (0: none) */
 } rfm_session_stats_t;                                  /* (all uint32: web/remote reads it as an array) */
 
 typedef struct rfm_session rfm_session_t;
@@ -242,6 +251,7 @@ int rfm_session_hello_link(rfm_session_t *s, int id);
 /* the HELLO_R a link last gave, if it was RemoteFM1 v2 (NULL: none yet); *age_ms: since it came (with now_ms) */
 const rfm_hello_t *rfm_session_link_hello(const rfm_session_t *s, int id, uint32_t now_ms, uint32_t *age_ms);
 uint32_t rfm_session_budget(const rfm_session_t *s);                    /* bytes per frame in use */
+uint32_t rfm_session_host_id(const rfm_session_t *s);                   /* the id this session sends (0: none yet) */
 void rfm_session_stats(const rfm_session_t *s, rfm_session_stats_t *st);
 const rfm_panel_t *rfm_session_panel(const rfm_session_t *s);
 const rfm_screen_t *rfm_session_screen(const rfm_session_t *s);

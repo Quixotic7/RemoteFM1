@@ -71,7 +71,7 @@ rf hello net
 expect rf_n_net_41 1
 expect rf_hello_ident 1
 # caps: no shadow (0x62C), WIFI (bit12), PANEL_EV (bit13), NET_FRAMES (bit14)
-expect rf_hello_caps 30252
+expect rf_hello_caps 63020
 # transports: bit6, a host on TCP
 expect rf_hello_transports >63
 # ECHO, STATS, SINK and SOURCE as on the vendor pair
