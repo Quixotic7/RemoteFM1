@@ -72,6 +72,7 @@ static void rfa_diag(uint32_t t, uint32_t cmd, const uint8_t *body, uint32_t len
 #ifndef RFA_CAPS
 #define RFA_CAPS (RFM_CAP_SHADOW | RFM_CAP_COPY | RFM_CAP_RLE | RFM_CAP_PAL | RFM_CAP_PLAY_GREEN | RFM_CAP_HOLD)
 #endif
+#define RFA_CAPS_ALL (RFA_CAPS | RFM_CAP_HOST_ID)   /* (the host id is this file's: every build has it) */
 #define RFA_QN 8u                           /* ENDs waiting for their FRAME_ACK */
 #define RFA_PANEL_MS 500u
 #define RFA_MASTER_MS 5u
@@ -88,6 +89,7 @@ static struct {
     rfm_push_t push;
     uint32_t now;
     uint8_t session, st;                    /* a session runs; its transport */
+    uint32_t owner;                         /* its SESSION start's host id (0: none given; RFM_CAP_HOST_ID) */
     uint16_t keepalive;
     uint32_t last_rx, panel_ms;
     uint8_t shadow_reset, flush;            /* the next ACK says so; push without an END */
@@ -112,6 +114,7 @@ static struct {
     /* counters */
     uint32_t frames, decode_errs, bad, sessions, lcd_lost, held_frames, hold_timeouts;
     uint32_t end_host, end_keepalive;       /* sessions ended by SESSION 0, by the keepalive */
+    uint32_t taken, end_refused;            /* sessions taken by another host; SESSION 0s from another host, left */
     uint8_t last_reset;                     /* the last shadow reset's reason (RFA_RESET_*) */
 } rfa;
 /* why the shadow was reset (the next FRAME_ACK's status bit1; with RFA_ACK_REASON, its reason in bits 4..7) */
@@ -140,6 +143,10 @@ static void rfa_wr32(uint8_t *p, uint32_t v)
     rfa_wr16(p, v);
     rfa_wr16(p + 2, v >> 16);
 }
+static uint32_t rfa_rd32(const uint8_t *p)
+{
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
 
 /* ------------------------------------------------------------ replies --- */
 static void rfa_hello(uint32_t t)
@@ -159,7 +166,7 @@ static void rfa_hello(uint32_t t)
         h[43 + i] = (uint8_t)ID[i];
     rfa_wr16(h + RFM_HELLO_SCREEN_W, RFM_W);
     rfa_wr16(h + RFM_HELLO_SCREEN_H, RFM_H);
-    rfa_wr16(h + RFM_HELLO_CAPS, RFA_CAPS | (rfa.batt_mv ? RFM_CAP_BATTERY : 0u) | (rfa.au ? RFM_CAP_BLE_AUDIO : 0u));
+    rfa_wr16(h + RFM_HELLO_CAPS, RFA_CAPS_ALL | (rfa.batt_mv ? RFM_CAP_BATTERY : 0u) | (rfa.au ? RFM_CAP_BLE_AUDIO : 0u));
     h[RFM_HELLO_INFLIGHT] = RFM_FRAMES_IN_FLIGHT;
     h[RFM_HELLO_SESSION] = rfa.session;
     for (i = 0; i < 8u && i < sizeof VER - 1u; i++)
@@ -169,7 +176,7 @@ static void rfa_hello(uint32_t t)
 
 static void rfa_panel_r(uint32_t t)
 {
-    uint8_t b[RFM_PANEL_LEN];
+    uint8_t b[RFM_PANEL_LEN_OWNER];
     uint32_t e;
     rfa_wr32(b + RFM_PANEL_KEYS, rfa.keys);
     rfa_wr16(b + RFM_PANEL_BUTTONS, rfa.buttons);
@@ -178,6 +185,7 @@ static void rfa_panel_r(uint32_t t)
     rfa_wr16(b + RFM_PANEL_MASTER, rfa.master < 0 ? 0u : (uint32_t)rfa.master);
     rfa_wr16(b + RFM_PANEL_BATTERY, rfa.batt_mv);
     b[RFM_PANEL_FLAGS] = (uint8_t)(rfa.session ? RFM_PANEL_F_SESSION | (uint32_t)rfa.touch << 1 : 0u);
+    rfa_wr32(b + RFM_PANEL_OWNER, rfa.session ? rfa.owner : 0u);
     rfa_tx(t, RFM_PANEL_R, b, sizeof b);
     rfa.panel_ms = rfa.now;
 }
@@ -318,19 +326,37 @@ static void rfa_session_start(uint32_t t, uint32_t keepalive)
     rfa_session_changed(1);
 }
 
+/* RFM_CAP_HOST_ID (docs/PROTOCOL.md section 2): a SESSION start names its host; one from another host takes the
+ * session over (as before), and the host that had it hears so at once on its own transport: a PANEL_R naming the new
+ * owner (it then goes quiet instead of starting again). A SESSION end from another host than the owner is
+ * acknowledged and left (a tab or a plug-in letting go must not end the session another host has since started); an
+ * end without an id (a host before it) ends any session, as before */
 static void rfa_cmd_session(uint32_t t, const uint8_t *b, uint32_t len)
 {
     uint32_t ka = len >= 3u ? (uint32_t)b[1] | (uint32_t)b[2] << 8 : 0u;
+    uint32_t id = len >= RFM_SESSION_LEN_HOST ? rfa_rd32(b + RFM_SESSION_HOST) : 0u;
     if (len < 1u) {
         rfa.bad++;
         return;
     }
     if (b[0]) {
+        uint32_t was = rfa.session, old_st = rfa.st, old_owner = rfa.owner;
         rfa_session_start(t, ka);
+        rfa.owner = id;
         rfa_tx(t, RFM_ACK, b, 0);
         rfa_panel_r(t);
+        if (was && old_owner != id) {
+            rfa.taken++;
+            if (old_st != t)
+                rfa_panel_r(old_st);                    /* (the old host listens on its own transport) */
+        }
         rfa_master_send();                              /* MASTER always when a session starts */
     } else {
+        if (id && rfa.session && rfa.owner && id != rfa.owner) {
+            rfa.end_refused++;
+            rfa_tx(t, RFM_ACK, b, 0);
+            return;
+        }
         rfa_session_end();
         rfa.end_host++;
         rfa_tx(t, RFM_ACK, b, 0);

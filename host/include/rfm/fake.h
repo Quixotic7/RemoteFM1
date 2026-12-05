@@ -60,6 +60,9 @@ typedef struct {
     int tiles_outside_session;                          /* 1 (default): TILES / LEDS outside a session are still
                                                          * drawn and acknowledged (FRAME_ACK says shadow reset after
                                                          * a reboot); 0: ignored, no FRAME_ACK */
+    int host_id;                                        /* 1 (default): HELLO_R caps has RFM_CAP_HOST_ID: PANEL_R
+                                                         * names the session's host, another host's SESSION 0 is
+                                                         * left; 0: a unit before it */
 } rfm_fake_cfg_t;
 void rfm_fake_cfg_default(rfm_fake_cfg_t *c);
 
@@ -73,6 +76,8 @@ typedef struct {
     uint32_t audio_modes, audio_blocks, audio_bad, audio_gaps;   /* AUDIO_MODE taken; AUDIO blocks in the mode,
                                                          * malformed, seq gaps */
     uint32_t panel_ev, tcp_resets;                      /* (cfg.tcp) PANEL_EV messages sent; connections started */
+    uint32_t taken, end_refused;                        /* (cfg.host_id) sessions another host took over; SESSION 0s
+                                                         * from another host, left */
 } rfm_fake_stats_t;
 
 typedef struct rfm_fake rfm_fake_t;
@@ -120,6 +125,7 @@ void rfm_fake_decode_error(rfm_fake_t *f);
 void rfm_fake_trs(rfm_fake_t *f, const uint8_t *msgs, uint32_t n);              /* the next TILES body is rejected */
 
 int rfm_fake_session(const rfm_fake_t *f);              /* 0 none, 1 on SysEx, 2 on bulk */
+uint32_t rfm_fake_owner(const rfm_fake_t *f);           /* the session's host id (0: none given, or no session) */
 const uint8_t *rfm_fake_shadow(const rfm_fake_t *f);    /* 240 x 240 x 2 bytes, BE: emu_hal_t.lcd's layout */
 const uint8_t *rfm_fake_panel(const rfm_fake_t *f);     /* what the unit shows (the same layout) */
 int rfm_fake_holding(const rfm_fake_t *f);              /* tiles drawn and not shown (HOLD) */

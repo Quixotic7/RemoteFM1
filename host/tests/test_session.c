@@ -1873,6 +1873,110 @@ static void test_wifi_setup(void)
     teardown(&h);
 }
 
+/* RFM_CAP_HOST_ID: two hosts share one unit, as two apps share a MIDI port (the unit's SysEx goes to both; the bulk
+ * pipe is the first host's alone). The second host's session takes the unit; the first hears so (a PANEL_R naming
+ * the other host, on its bulk link) and goes quiet (TAKEN) instead of starting again: no fight. restart() takes it
+ * back. A unit without the id: as before (no TAKEN) */
+typedef struct { rfm_fake_t *f; int bk; } two_l_t;
+static uint32_t g_two_now;
+static int two_w(void *ctx, const uint8_t *p, uint32_t n)
+{
+    two_l_t *l = (two_l_t *)ctx;
+    if (l->bk)
+        rfm_fake_rx_bk(l->f, p, n, g_two_now);
+    else
+        rfm_fake_rx_sx(l->f, p, n, g_two_now);
+    return 0;
+}
+static uint32_t g_two_taken[2];
+static void two_state(void *ctx, int st, const char *why)
+{
+    (void)why;
+    if (st == RFM_S_TAKEN)
+        g_two_taken[(intptr_t)ctx]++;
+}
+static void test_two_hosts(int unit_has_id)
+{
+    static uint8_t buf[300000];
+    rfm_fake_cfg_t fc;
+    rfm_session_cfg_t sc;
+    rfm_session_cb_t cb;
+    rfm_session_t *s[2];
+    rfm_fake_stats_t fs;
+    two_l_t sx, bk;
+    int sx1, bk1, sx2, i;
+    uint32_t t, started;
+    static uint16_t img[FR_N];
+    default_fake(&fc);
+    fc.host_id = unit_has_id;
+    sx.f = bk.f = rfm_fake_new(&fc);
+    sx.bk = 0, bk.bk = 1;
+    memset(&cb, 0, sizeof cb);
+    cb.state = two_state;
+    g_two_taken[0] = g_two_taken[1] = 0;
+    g_two_now = 1000;
+    rfm_session_cfg_default(&sc);
+    sc.host_id = 0x11111111u;
+    cb.ctx = (void *)(intptr_t)0;
+    s[0] = rfm_session_new(&sc, &cb);
+    sc.host_id = 0x22222222u;
+    sc.transport = RFM_T_MIDI;
+    cb.ctx = (void *)(intptr_t)1;
+    s[1] = rfm_session_new(&sc, &cb);
+    sx1 = rfm_session_add_link(s[0], RFM_LINK_SX, two_w, &sx, "midi");
+    bk1 = rfm_session_add_link(s[0], RFM_LINK_BK, two_w, &bk, "bulk");
+    sx2 = rfm_session_add_link(s[1], RFM_LINK_SX, two_w, &sx, "midi");
+    for (i = 0; i < FR_N; i++)
+        img[i] = (uint16_t)(i * 7u);
+    rfm_session_set_frame(s[0], img);
+    rfm_session_set_frame(s[1], img);
+#define TWO_STEP(ms, on1, on2)                                                                     \
+    for (t = 0; t < (ms); t++) {                                                                  \
+        uint32_t n;                                                                               \
+        g_two_now++;                                                                              \
+        rfm_fake_poll(sx.f, g_two_now);                                                           \
+        if ((n = rfm_fake_take_sx(sx.f, buf, sizeof buf))) {                                      \
+            rfm_session_rx(s[0], sx1, buf, n, g_two_now);                                         \
+            rfm_session_rx(s[1], sx2, buf, n, g_two_now);                                         \
+        }                                                                                         \
+        if ((n = rfm_fake_take_bk(sx.f, buf, sizeof buf)))                                        \
+            rfm_session_rx(s[0], bk1, buf, n, g_two_now);                                         \
+        if (on1) rfm_session_poll(s[0], g_two_now);                                               \
+        if (on2) rfm_session_poll(s[1], g_two_now);                                               \
+    }
+    TWO_STEP(300, 1, 0);
+    CHECK(rfm_session_state(s[0]) == RFM_S_ACTIVE && rfm_fake_session(sx.f) == 2);
+    CHECK(!unit_has_id || rfm_fake_owner(sx.f) == 0x11111111u);
+    TWO_STEP(300, 1, 1);                                /* the second host starts */
+    TWO_STEP(5000, 1, 1);
+    rfm_fake_stats(sx.f, &fs);
+    started = fs.sessions_started;
+    if (unit_has_id) {
+        CHECK(rfm_session_state(s[1]) == RFM_S_ACTIVE && rfm_session_state(s[0]) == RFM_S_TAKEN && g_two_taken[0] == 1);
+        CHECK(rfm_fake_session(sx.f) == 1 && rfm_fake_owner(sx.f) == 0x22222222u && started == 2 && fs.taken == 1);
+        CHECK(shadow_is(sx.f, img));                    /* (the second host's screen, whole) */
+        /* the first host's user takes it back */
+        rfm_session_restart(s[0], g_two_now);
+        TWO_STEP(2000, 1, 1);
+        rfm_fake_stats(sx.f, &fs);
+        CHECK(rfm_session_state(s[0]) == RFM_S_ACTIVE && rfm_session_state(s[1]) == RFM_S_TAKEN);
+        CHECK(rfm_fake_owner(sx.f) == 0x11111111u && fs.sessions_started == 3 && g_two_taken[1] == 1);
+        /* the quiet host stops: nothing goes to the unit, the session stays the first host's */
+        rfm_session_stop(s[1], g_two_now);
+        TWO_STEP(500, 1, 1);
+        CHECK(rfm_fake_session(sx.f) == 2 && rfm_session_state(s[1]) == RFM_S_STOPPED);
+    } else {
+        /* as before: both believe they have it (the first hears the second's PANEL_Rs on the shared port) and both
+         * keep sending: the fight the host id ends */
+        CHECK(g_two_taken[0] == 0 && g_two_taken[1] == 0 && rfm_session_state(s[0]) == RFM_S_ACTIVE &&
+              rfm_session_state(s[1]) == RFM_S_ACTIVE);
+    }
+#undef TWO_STEP
+    rfm_session_free(s[0]);
+    rfm_session_free(s[1]);
+    rfm_fake_free(sx.f);
+}
+
 int main(void)
 {
     test_discovery_and_frames();
@@ -1896,5 +2000,7 @@ int main(void)
     test_tcp_over_usb();
     test_tcp_stalls();
     test_wifi_setup();
+    test_two_hosts(1);
+    test_two_hosts(0);
     return check_done("test_session");
 }

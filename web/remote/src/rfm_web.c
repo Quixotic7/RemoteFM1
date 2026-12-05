@@ -81,6 +81,10 @@ static void cb_log(void *ctx, const char *m)
 }
 
 /* a new session (any old one is freed). transport: RFM_T_AUTO / MIDI / BULK; 0 for a value: the default */
+/* the host id in SESSION (RFM_CAP_HOST_ID): the page's own (remote.js: one per tab); 0 the library's. For rw_init */
+static uint32_t host_id;
+EMSCRIPTEN_KEEPALIVE void rw_set_host_id(uint32_t id) { host_id = id; }
+
 EMSCRIPTEN_KEEPALIVE int rw_init(int fps, int transport, int keepalive_ms, int budget, const char *name)
 {
     rfm_session_cfg_t c;
@@ -110,6 +114,7 @@ EMSCRIPTEN_KEEPALIVE int rw_init(int fps, int transport, int keepalive_ms, int b
         host_name[16] = 0;
     }
     c.host_name = host_name;
+    c.host_id = host_id;
     memset(&cb, 0, sizeof cb);                          /* (cb.msg and anything added later: none) */
     cb.ctx = NULL;
     cb.event = cb_event;

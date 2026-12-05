@@ -114,7 +114,7 @@ One message = a command byte + a body (8-bit bytes, multi-byte fields **little e
   | offset | field |
   |---|---|
   | 51 | `screen_w16` (240), `screen_h16` (240) |
-  | 55 | `caps16`: bit0 shadow frame buffer, bit1 COPY, bit2 RLE, bit3 PAL, bit4 battery reading, bit5 PLAY green LED, bit6 five LED levels (else: lit / dim / faint, mid shown as dim), bit7 TILES' HOLD flag (0.2.2, section 3), bit8 fast Bluetooth radio (0.2.2: 2M, long link packets, MTU 247; section 1), bit9 MIDI_IN: the TRS jack's MIDI in comes to the host in a session (section 4), bit10 TOUCH: the keys' velocity and pressure on request (0.3.1, TOUCH below), bit11 BLE_AUDIO: the audio mode (0.3.6, section 9) |
+  | 55 | `caps16`: bit0 shadow frame buffer, bit1 COPY, bit2 RLE, bit3 PAL, bit4 battery reading, bit5 PLAY green LED, bit6 five LED levels (else: lit / dim / faint, mid shown as dim), bit7 TILES' HOLD flag (0.2.2, section 3), bit8 fast Bluetooth radio (0.2.2: 2M, long link packets, MTU 247; section 1), bit9 MIDI_IN: the TRS jack's MIDI in comes to the host in a session (section 4), bit10 TOUCH: the keys' velocity and pressure on request (0.3.1, TOUCH below), bit11 BLE_AUDIO: the audio mode (0.3.6, section 9), bit12 WIFI and bit13 PANEL_EV (the Wi-Fi build, section 10), bit14 NET_FRAMES (section 10), bit15 HOST_ID: SESSION's host id (SESSION below) |
   | 57 | `max_frames_in_flight8` (2) |
   | 58 | `session8` (1 while a session is active) |
   | 59 | `fw_ver[8]` (the RemoteFM1 version string) |
@@ -127,7 +127,7 @@ One message = a command byte + a body (8-bit bytes, multi-byte fields **little e
   shadow (`RFM_SHADOW 0`, for a build short of RAM) answers 0x2C: no shadow, no COPY, no HOLD. 0.2 has no battery
   reading (bit4 off, `battery_mv` 0) and three LED levels (bit6 off, section 3).
 
-- **SESSION** (`0x10`, body: `start8 keepalive_ms16`).
+- **SESSION** (`0x10`, body: `start8 keepalive_ms16`, then on a unit with HOST_ID optionally `host_id32`).
   - `start = 1`: the host takes over. The device clears its screen and shadow to black (0x0000), turns all LEDs
     off, resets the frame numbering, sends **PANEL_R**, and from then on shows only what the host sends.
   - A SESSION body shorter than 3 bytes means keepalive 0; an empty body is ignored.
@@ -143,6 +143,23 @@ One message = a command byte + a body (8-bit bytes, multi-byte fields **little e
   - A USB reset or unplug ends a USB session (SysEx or bulk); a Bluetooth disconnect ends a Bluetooth session. Neither
     ends the other's.
   - Reply: **ACK** (`0x46`, empty).
+  - **The host id** (units with `caps` bit15, `RFM_CAP_HOST_ID`). A host may add `host_id32` (bytes 3..6, any number
+    but 0, one per host: a process, a plug-in instance, a browser tab; the same for its start and its end). Several
+    hosts often reach one unit (a VST and a browser tab on the same computer share its MIDI port), and before this
+    neither could tell the other had started a session: both kept sending, and the screen and keys went back and
+    forth. With it:
+    - PANEL_R carries `owner32`, the host id of the session's start (0: none given, or no session).
+    - A start from another host takes the session over (as any start does), and the unit sends a PANEL_R naming the
+      new owner on the transport of the session it replaced too, so the old host hears it even when it listened on
+      another transport (bulk, Bluetooth).
+    - A host that sees a PANEL_R with the session flag and another owner than its own has lost the unit to that host:
+      it stops sending (no frames, LEDs or keepalive) and does not start again by itself, but only when its user
+      acts (a click, the window brought up). libremotefm1's state `RFM_S_TAKEN`; web/remote's status `'taken'`.
+    - An end (`start = 0`) with a host id that is not the owner's is acknowledged and left: a host letting go late
+      doesn't end the session another host has since started. An end without one (a host before this) ends any
+      session, as before.
+    - Older hosts (no id, a 3-byte body) work as before; so do older units (they ignore the extra bytes, and their
+      PANEL_R is 25 bytes: a host never goes quiet for one).
 
 - **TOUCH** (`0x14`, body: `flags8`; units with `caps` bit10, `RFM_CAP_TOUCH`, 0.3.1). The keys' velocity and
   pressure in the panel events (section 4), for a host whose firmware uses them. Bit0 `RFM_TOUCH_F_VEL`: each key's
@@ -258,8 +275,10 @@ Body:
 | 20 | `master16`: the ADC value 0..1023 (not v14), exact. The host takes it even inside the MIDI deadband |
 | 22 | `battery_mv16` (0 = unknown) |
 | 24 | `flags8` (bit0 session active; 0.3.1: bit1 TOUCH velocity on, bit2 TOUCH pressure on) |
+| 25 | `owner32` (units with HOST_ID): the session's host id (section 2); 0 none given, or no session |
 
-Length `RFM_PANEL_LEN` = 25.
+Length `RFM_PANEL_LEN` = 25, `RFM_PANEL_LEN_OWNER` = 29 on a unit with HOST_ID. A host reads `owner32` only when the
+body has it.
 
 - Sent on PANEL_REQ (`0x13`, empty body), when a session starts, and every 500 ms during a session, on the session's
   transport.

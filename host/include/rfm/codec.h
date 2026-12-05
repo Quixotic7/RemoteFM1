@@ -59,6 +59,9 @@ int rfm_hello_is_ble(const rfm_hello_t *h);
 uint32_t rfm_build_session(uint8_t *body, int start, uint32_t keepalive_ms);
 uint32_t rfm_build_touch(uint8_t *body, uint32_t flags);   /* TOUCH (0.3.1): RFM_TOUCH_F_*; RFM_TOUCH_LEN */
 int rfm_parse_session(const uint8_t *b, uint32_t n, int *start, uint32_t *keepalive_ms);
+/* SESSION with the host's id (RFM_CAP_HOST_ID): RFM_SESSION_LEN_HOST bytes, or RFM_SESSION_LEN for id 0 */
+uint32_t rfm_build_session_host(uint8_t *body, int start, uint32_t keepalive_ms, uint32_t host_id);
+uint32_t rfm_parse_session_host(const uint8_t *b, uint32_t n);                /* 0: none given */
 
 /* Bluetooth audio (0.3.6, RFM_CAP_BLE_AUDIO, docs/PROTOCOL.md section 9) */
 typedef struct {
@@ -96,8 +99,11 @@ typedef struct {
     int16_t enc[RFM_NENC];
     uint16_t master, battery_mv;
     uint8_t flags;                                      /* RFM_PANEL_F_SESSION */
+    uint8_t has_owner;                                  /* (parse) the body has owner32 (RFM_CAP_HOST_ID) */
+    uint32_t owner;                                     /* the session's host id; 0 none given */
 } rfm_panel_r_t;
-uint32_t rfm_build_panel_r(uint8_t *body, const rfm_panel_r_t *p);
+uint32_t rfm_build_panel_r(uint8_t *body, const rfm_panel_r_t *p);          /* RFM_PANEL_LEN, no owner */
+uint32_t rfm_build_panel_r_owner(uint8_t *body, const rfm_panel_r_t *p);    /* RFM_PANEL_LEN_OWNER */
 int rfm_parse_panel_r(const uint8_t *b, uint32_t n, rfm_panel_r_t *p);
 
 /* MIDI_IN (RFM_CAP_MIDI_IN, docs/PROTOCOL.md section 4): the TRS jack's MIDI, whole messages with their status */

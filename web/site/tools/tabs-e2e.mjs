@@ -8,6 +8,8 @@
 //   3. tab B opened (shown): it takes the FM-1 at once: the unit shows B, B's LED; A is idle ("FM-1 in another tab"),
 //      sends nothing; a key on the unit goes to B only
 //   4. back to A: A takes it back (screen and LEDs re-sent), B idle
+//   5. a VST (libremotefm1 with its own host id, as FM-1Ception) takes the unit: A goes quiet, "FM-1 in use elsewhere"
+//   6. A used again: it takes the unit back, the VST goes quiet
 // No hardware. Needs web/remote/build.sh (web/build/remote/). Chromium headless with its own fresh profile, ended by
 // its PID.
 //   node web/site/tools/tabs-e2e.mjs
@@ -98,6 +100,21 @@ try {
   t = await until(async () => { const l = await unit.ev("U.lit()"); return l[0] !== 0 && l[1] === 0; });
   ok(t >= 0, "   A's LEDs re-sent, B's gone");
   ok((await B.ev("T.state()")) === "idle" && (await B.ev("T.view().away")) === true, "   B is idle now");
+  // 5. a VST (FM-1Ception through libremotefm1, its own host id) starts its session: A hears the unit is taken and goes
+  //    quiet, no fight
+  const YELLOW = 0xffe0;
+  await unit.ev("U.vst.connect({ gesture: false })");
+  t = await until(async () => (await unit.ev("U.px()")) === YELLOW && (await A.ev("T.state()")) === "taken");
+  ok(t >= 0, `5. a VST takes the FM-1: the unit shows its screen, A goes quiet (${t} ms)`);
+  ok((await A.ev("T.view().label")) === "FM-1 in use elsewhere" && (await unit.ev("U.owner()")) === 0xF0CEF0CE, "   A says so (\"FM-1 in use elsewhere\"); the unit names the VST's host id");
+  const aSent2 = await A.ev("T.sent()"), started = await unit.ev("U.started()");
+  await sleep(2500);
+  ok((await A.ev("T.sent()")) === aSent2 && (await unit.ev("U.started()")) === started && (await unit.ev("U.px()")) === YELLOW
+     && (await unit.ev("U.vst.status.state")) === "connected", "   no fight for 2.5 s: A sends nothing, no new session, the VST keeps it");
+  // 6. the owner goes back to A: it takes the FM-1 back from the VST, which goes quiet in turn
+  await B.show(); await sleep(300); await A.show();
+  t = await until(async () => (await unit.ev("U.px()")) === RED && (await A.ev("T.state()")) === "connected" && (await unit.ev("U.vst.status.state")) === "taken");
+  ok(t >= 0, `6. back to A: it takes the FM-1 from the VST; the VST is quiet (${t} ms)`);
   const shot = await send("Page.captureScreenshot", { format: "png" }, B.sessionId);
   if (shot.result) { mkdirSync(join(WEB, "build/test"), { recursive: true }); writeFileSync(join(WEB, "build/test/tabs-idle.png"), Buffer.from(shot.result.data, "base64")); }
   ws.close();

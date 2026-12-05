@@ -71,8 +71,10 @@ enum {
     RFM_CAP_BLE_AUDIO = 1u << 11,       /* 0.3.6: AUDIO_MODE / AUDIO: the host's sound over the session's link, no screen */
     RFM_CAP_WIFI = 1u << 12,            /* the Wi-Fi build: WIFI (0x17), the bulk framing over TCP (section 10) */
     RFM_CAP_PANEL_EV = 1u << 13,        /* a session over TCP sends the panel's events as PANEL_EV (section 10) */
-    RFM_CAP_NET_FRAMES = 1u << 14       /* over TCP a frame of up to RFM_NET_FRAME_MAX bytes of TILES bodies is decoded
+    RFM_CAP_NET_FRAMES = 1u << 14,      /* over TCP a frame of up to RFM_NET_FRAME_MAX bytes of TILES bodies is decoded
                                          * whole at its END (section 10) */
+    RFM_CAP_HOST_ID = 1u << 15          /* SESSION's host id: PANEL_R names the host that has the session, and a SESSION
+                                         * end from another host leaves it (section 2) */
 };
 
 /* TOUCH body (host -> device, in a session; no reply): flags8. A session starts with 0 (velocity 100, no
@@ -108,8 +110,11 @@ enum { RFM_AUDIO_F_BLACK = 1u << 0 };   /* the screen black instead of the Remot
  * blocks dropped to catch up after a burst */
 #define RFM_AUDIO_R_LEN 17u
 
-/* SESSION body: start8 keepalive_ms16 */
+/* SESSION body: start8 keepalive_ms16, then (RFM_CAP_HOST_ID) host_id32: the host's own number, not 0, the same for
+ * its start and its end. A shorter body is host 0 (a host before it: its end ends any session) */
 #define RFM_SESSION_LEN 3u
+#define RFM_SESSION_HOST 3u
+#define RFM_SESSION_LEN_HOST 7u
 
 /* LEDS body: lit[11] mid[11] dim[11] faint[11] flags8 */
 #define RFM_LEDS_LIT 0u
@@ -139,7 +144,7 @@ enum { RFM_ACK_DECODE_ERR = 1u << 0, RFM_ACK_SHADOW_RESET = 1u << 1 };
 /* (the Wi-Fi build) FRAME_ACK status bits 4..7 with SHADOW_RESET: why */
 enum { RFM_ACK_REASON_POWER = 1, RFM_ACK_REASON_AUDIO = 2, RFM_ACK_REASON_SESSION = 3, RFM_ACK_REASON_LCD = 4 };
 
-/* PANEL_R body: keys32 buttons16 enc[7] int16 master16 battery_mv16 flags8 */
+/* PANEL_R body: keys32 buttons16 enc[7] int16 master16 battery_mv16 flags8, then (RFM_CAP_HOST_ID) owner32 */
 #define RFM_PANEL_KEYS 0u
 #define RFM_PANEL_BUTTONS 4u
 #define RFM_PANEL_ENC 6u
@@ -147,6 +152,9 @@ enum { RFM_ACK_REASON_POWER = 1, RFM_ACK_REASON_AUDIO = 2, RFM_ACK_REASON_SESSIO
 #define RFM_PANEL_BATTERY 22u
 #define RFM_PANEL_FLAGS 24u
 #define RFM_PANEL_LEN 25u
+#define RFM_PANEL_OWNER 25u             /* RFM_CAP_HOST_ID: owner32, the host id of the session's SESSION start (0: none
+                                         * given); a host that sees another one has lost the unit to that host */
+#define RFM_PANEL_LEN_OWNER 29u
 #define RFM_PANEL_F_SESSION 1u
 #define RFM_PANEL_F_VEL 2u              /* 0.3.1: TOUCH's velocity on in this session */
 #define RFM_PANEL_F_PRESS 4u            /* 0.3.1: TOUCH's pressure (poly aftertouch) on */

@@ -205,7 +205,7 @@ static void check_panel_r(const msg_t *m, uint32_t t, uint32_t keys, uint32_t bt
     want[20] = (uint8_t)master, want[21] = (uint8_t)(master >> 8);
     want[22] = want[23] = 0;                            /* battery unknown */
     want[24] = (uint8_t)session;
-    CHECK(m->cmd == RFM_PANEL_R && m->t == t && m->len == 25 && !memcmp(m->b, want, 25));
+    CHECK(m->cmd == RFM_PANEL_R && m->t == t && m->len == RFM_PANEL_LEN_OWNER && !memcmp(m->b, want, 25));
 }
 
 static void check_ack(const msg_t *m, uint32_t t, uint32_t frame, uint32_t status, uint32_t bytes, uint32_t pending)
@@ -274,6 +274,7 @@ int main(void)
         want[51] = 240, want[53] = 240;
         want[55] = 0xAF;                                /* shadow, COPY, RLE, PAL, PLAY green, HOLD; no battery,
                                                          * 3 levels */
+        want[56] = 0x80;                                /* HOST_ID (bit 15) */
         want[57] = 2;
         want[58] = 0;
         memcpy(want + 59, "0.1", 3);
@@ -563,6 +564,41 @@ int main(void)
         nout = 0;
         send_sx(RFM_TILES, b, tiles_fill(b, 7, RFM_TILES_F_END | RFM_TILES_F_HOLD, 0, 0, 8, 8, 0x5555));
         CHECK(only_acks() == 1 && rd16(out[0].b) == 7 && !rfa.held && !rfa.hold_used);
+    }
+
+    /* ---- RFM_CAP_HOST_ID: SESSION names its host; PANEL_R names the owner; another host's start takes the session
+     * and the old host hears it on its own transport; another host's SESSION 0 is left; one without an id ends any */
+    {
+        static const uint8_t A[7] = {1, 0xB8, 0x0B, 0xA4, 0xA3, 0xA2, 0xA1}, B[7] = {1, 0xB8, 0x0B, 0xB4, 0xB3, 0xB2, 0xB1};
+        uint8_t e[7];
+        int k, bk_r = -1, sx_r = -1;
+        nout = 0;
+        send_bk(RFM_SESSION, A, 7);
+        CHECK(session_on == 1 && rfa.owner == 0xA1A2A3A4u && nout >= 2 && out[1].cmd == RFM_PANEL_R && out[1].t == RF_T_BK);
+        CHECK(rd32(out[1].b + RFM_PANEL_OWNER) == 0xA1A2A3A4u && rfa.taken == 0);
+        send_bk(RFM_SESSION, A, 7);                     /* (the same host again: a restart, not taken) */
+        CHECK(rfa.taken == 0);
+        nout = 0;
+        send_sx(RFM_SESSION, B, 7);                     /* another host, on SysEx */
+        for (k = 0; k < nout; k++)
+            if (out[k].cmd == RFM_PANEL_R)
+                *(out[k].t == RF_T_BK ? &bk_r : &sx_r) = k;
+        CHECK(session_on == 1 && rfa.st == RF_T_SX && rfa.owner == 0xB1B2B3B4u && rfa.taken == 1);
+        CHECK(sx_r >= 0 && bk_r >= 0 && rd32(out[bk_r].b + RFM_PANEL_OWNER) == 0xB1B2B3B4u && (out[bk_r].b[RFM_PANEL_FLAGS] & 1u));
+        memcpy(e, A, 7), e[0] = 0;
+        nout = 0;
+        send_bk(RFM_SESSION, e, 7);                     /* A lets go late: acknowledged, B's session stays */
+        CHECK(session_on == 1 && rfa.owner == 0xB1B2B3B4u && rfa.end_refused == 1 && nout == 1 && out[0].cmd == RFM_ACK);
+        memcpy(e, B, 7), e[0] = 0;
+        send_sx(RFM_SESSION, e, 7);                     /* B's own end ends it */
+        CHECK(session_on == 0);
+        send_sx(RFM_SESSION, B, 7);
+        e[0] = 0;
+        send_sx(RFM_SESSION, e, 3);                     /* a host before the id: its end ends any session */
+        CHECK(session_on == 0 && rfa.end_refused == 1);
+        nout = 0;
+        send_sx(RFM_PANEL_REQ, NULL, 0);
+        CHECK(nout == 1 && rd32(out[0].b + RFM_PANEL_OWNER) == 0);   /* no session: no owner */
     }
 
     /* ---- M0's raw TILE outside a session: into the shadow and onto the panel, no ACK */
