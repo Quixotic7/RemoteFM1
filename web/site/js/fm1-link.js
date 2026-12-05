@@ -19,6 +19,7 @@ export const MIDI_PROMPT_TEXT = "Allow MIDI: your browser is asking (the prompt 
 export const MIDI_LATE_TEXT = "Still waiting for MIDI to be allowed: look for the prompt by the address bar, or the site-settings icon left of the URL. Click to try again.";
 export const MIDI_DENIED_TEXT = "MIDI is blocked for this site. To allow it again: click the site-settings icon left of the URL (Site settings), set MIDI devices to Allow, then reload the page.";
 
+export const TAKEN_TEXT = "Another app has your FM-1 (a VST such as FM-1Ception, or another browser window). Use this tab or click to take it back.";
 export const AWAY_TEXT = "Idle: your FM-1 is following another remotefm1.com tab. Use this tab and it comes back here.";
 
 export function viewOf(s, notFound = false, promptLate = false, away = false) {
@@ -27,6 +28,9 @@ export function viewOf(s, notFound = false, promptLate = false, away = false) {
   if (away && s.state !== "connected")
     return { tone: "off", label: "FM-1 in another tab", via: "", live: false, away: true,
       title: AWAY_TEXT + " Click to take it now.", detail: AWAY_TEXT };
+  // another host started its session with the unit (RemoteFM1 with HOST_ID): this page is quiet until it takes it back
+  if (s.state === "taken")
+    return { tone: "off", label: "FM-1 in use elsewhere", via: "", live: false, taken: true, title: TAKEN_TEXT, detail: TAKEN_TEXT };
   const ver = s.unit && s.unit.fwVer ? `, RemoteFM1 ${s.unit.fwVer}` : "";
   const quietSearch = s.state === "searching" && s.quiet && !notFound;
   if (s.state === "connected")

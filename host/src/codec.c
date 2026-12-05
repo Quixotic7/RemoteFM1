@@ -190,6 +190,20 @@ int rfm_parse_session(const uint8_t *b, uint32_t n, int *start, uint32_t *keepal
     return 0;
 }
 
+uint32_t rfm_build_session_host(uint8_t *b, int start, uint32_t keepalive_ms, uint32_t host_id)
+{
+    rfm_build_session(b, start, keepalive_ms);
+    if (!host_id)
+        return RFM_SESSION_LEN;
+    rf_wr32(b + RFM_SESSION_HOST, host_id);
+    return RFM_SESSION_LEN_HOST;
+}
+
+uint32_t rfm_parse_session_host(const uint8_t *b, uint32_t n)
+{
+    return n >= RFM_SESSION_LEN_HOST ? rf_rd32(b + RFM_SESSION_HOST) : 0u;
+}
+
 uint32_t rfm_build_leds(uint8_t *b, const rfm_leds_t *l)
 {
     memcpy(b + RFM_LEDS_LIT, l->lit, RFM_NCOL);
@@ -251,6 +265,13 @@ uint32_t rfm_build_panel_r(uint8_t *b, const rfm_panel_r_t *p)
     rf_wr16(b + RFM_PANEL_BATTERY, p->battery_mv);
     b[RFM_PANEL_FLAGS] = p->flags;
     return RFM_PANEL_LEN;
+}
+
+uint32_t rfm_build_panel_r_owner(uint8_t *b, const rfm_panel_r_t *p)
+{
+    rfm_build_panel_r(b, p);
+    rf_wr32(b + RFM_PANEL_OWNER, p->owner);
+    return RFM_PANEL_LEN_OWNER;
 }
 
 uint32_t rfm_midi_msg_len(uint8_t st)
@@ -369,6 +390,8 @@ int rfm_parse_panel_r(const uint8_t *b, uint32_t n, rfm_panel_r_t *p)
     p->master = (uint16_t)rf_rd16(b + RFM_PANEL_MASTER);
     p->battery_mv = (uint16_t)rf_rd16(b + RFM_PANEL_BATTERY);
     p->flags = b[RFM_PANEL_FLAGS];
+    p->has_owner = n >= RFM_PANEL_LEN_OWNER;
+    p->owner = p->has_owner ? rf_rd32(b + RFM_PANEL_OWNER) : 0u;
     return 0;
 }
 

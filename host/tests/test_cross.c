@@ -796,7 +796,7 @@ static void run_cfg(const cfg_t *c, int nppm, char **ppm)
     printf("  discovery + SESSION: active after %u ms\n", i);
     h = rfm_session_hello(S);
     CHECK(!strcmp(h->name, "RemoteFM1") && h->proto == 2 && h->v2 && h->screen_w == 240 && h->screen_h == 240);
-    CHECK(h->caps == (RFM_CAP_SHADOW | RFM_CAP_COPY | RFM_CAP_RLE | RFM_CAP_PAL | RFM_CAP_PLAY_GREEN | RFM_CAP_HOLD));
+    CHECK(h->caps == (RFM_CAP_SHADOW | RFM_CAP_COPY | RFM_CAP_RLE | RFM_CAP_PAL | RFM_CAP_PLAY_GREEN | RFM_CAP_HOLD | RFM_CAP_HOST_ID));
     CHECK(h->max_in_flight == 2 && !strcmp(h->fw_ver, "0.1-x") && !strcmp(h->identity, "FM-1_015"));
     CHECK(h->sx_body_max == RF_SX_BODY_MAX && h->bk_body_max == RF_BK_BODY_MAX);
     CHECK(rfm_session_frame_link(S) == (c->transport == RFM_T_BULK ? bk_id : sx_id));

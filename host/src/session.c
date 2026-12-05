@@ -66,8 +66,8 @@ struct rfm_session {
     uint8_t tx[RFM_BK_HDR_LEN + RFM_BK_BODY_MAX + 64];
 };
 
-static const char *state_names[] = {"discover", "starting", "active", "stopping", "stopped"};
-const char *rfm_session_state_name(int st) { return st >= 0 && st <= RFM_S_STOPPED ? state_names[st] : "?"; }
+static const char *state_names[] = {"discover", "starting", "active", "stopping", "stopped", "taken"};
+const char *rfm_session_state_name(int st) { return st >= 0 && st <= RFM_S_TAKEN ? state_names[st] : "?"; }
 
 void rfm_session_cfg_default(rfm_session_cfg_t *c)
 {
@@ -162,12 +162,26 @@ static void send_hellos(rfm_session_t *s)
     }
 }
 
+/* the host id (cfg.host_id, else made up once: the session's address and the clock, never 0) */
+static uint32_t host_id(rfm_session_t *s)
+{
+    if (!s->cfg.host_id) {
+        uint32_t h = 2166136261u ^ (uint32_t)(uintptr_t)s, i;
+        uint32_t v[2] = {(uint32_t)((uint64_t)(uintptr_t)s >> 32), s->now};
+        for (i = 0; i < 8u; i++)
+            h = (h ^ (v[i >> 2] >> (8u * (i & 3u)) & 0xFFu)) * 16777619u;
+        s->cfg.host_id = h ? h : 1u;
+    }
+    return s->cfg.host_id;
+}
+
 static void send_session(rfm_session_t *s, int start)
 {
-    uint8_t b[RFM_SESSION_LEN];
-    rfm_build_session(b, start, !start ? 0u : s->tcp && s->cfg.keepalive_ms ? max_u(s->cfg.keepalive_ms, RFM_TCP_KEEPALIVE_MS)
-                                                                         : s->cfg.keepalive_ms);
-    if (!send_msg(s, s->frame_link, RFM_SESSION, b, RFM_SESSION_LEN) && s->tcp)
+    uint8_t b[RFM_SESSION_LEN_HOST];
+    const uint32_t n = rfm_build_session_host(b, start, !start ? 0u : s->tcp && s->cfg.keepalive_ms
+                                                   ? max_u(s->cfg.keepalive_ms, RFM_TCP_KEEPALIVE_MS) : s->cfg.keepalive_ms,
+                                              (s->hello.caps & RFM_CAP_HOST_ID) ? host_id(s) : 0u);
+    if (!send_msg(s, s->frame_link, RFM_SESSION, b, n) && s->tcp)
         s->links[s->frame_link].acks_due++;             /* (TCP is in order: the last ACK answers the last SESSION) */
     s->t_sent = s->now;
 }
@@ -604,6 +618,20 @@ static void on_msg(void *ctx, uint8_t cmd, const uint8_t *b, uint32_t n)
             s->st.panel_r_gap_max = s->now - s->last_panel_r;
         if (p.flags & RFM_PANEL_F_SESSION)
             s->last_panel_r = s->now;
+        if (p.has_owner)
+            s->st.owner = p.owner;
+        /* another host's session (RFM_CAP_HOST_ID): the unit is theirs now; quiet until restart. (Only once ACTIVE:
+         * while STARTING, a PANEL_R the unit sent before our SESSION arrived names the old owner) */
+        if (s->state == RFM_S_ACTIVE && (s->hello.caps & RFM_CAP_HOST_ID) && p.has_owner && (p.flags & RFM_PANEL_F_SESSION) &&
+            p.owner != host_id(s)) {
+            s->st.taken++;
+            s->nfl = 0;
+            s->audio_asked = s->audio_on = 0;
+            s->st.audio = 0;
+            logf_(s, "PANEL_R: host %08x has the unit now (we are %08x): quiet until restart", p.owner, host_id(s));
+            set_state(s, RFM_S_TAKEN, "another host took the unit");
+            return;
+        }
         if (!(p.flags & RFM_PANEL_F_SESSION)) {
             if (s->state == RFM_S_ACTIVE) {
                 logf_(s, "PANEL_R: the unit has no session: starting again");
@@ -1013,6 +1041,8 @@ int rfm_session_link_kind(const rfm_session_t *s, int id)
 {
     return id >= 0 && id < RFM_MAX_LINKS && s->links[id].used ? s->links[id].kind : -1;
 }
+uint32_t rfm_session_host_id(const rfm_session_t *s) { return s->cfg.host_id; }
+
 uint32_t rfm_session_budget(const rfm_session_t *s) { return s->budget; }
 const rfm_panel_t *rfm_session_panel(const rfm_session_t *s) { return &s->panel; }
 const rfm_screen_t *rfm_session_screen(const rfm_session_t *s) { return s->screen; }

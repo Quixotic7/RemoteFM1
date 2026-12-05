@@ -13,7 +13,18 @@ const from = new Map();                          // bytes in per tab
 bus.onmessage = (e) => { const m = e.data; if (m.to !== 'unit') return; from.set(m.tab, (from.get(m.tab) || 0) + m.b.length); u.output.send(m.b); };
 u.input.addEventListener('midimessage', (e) => bus.postMessage({ to: 'tabs', b: Array.from(e.data) }));
 setInterval(() => { const now = Math.floor(performance.now()); while (world.t < now) { world.t++; world.pump(); } }, 4);
+// a VST on the same computer (FM-1Ception speaking RemoteFM1 through libremotefm1, its own host id): a RemoteFM1
+// session on the same MIDI port, outside the browser's tabs
+import { RemoteFM1 } from '../../../remote/remote.js';
+const vIn = new EventTarget(), vOut = { id: 'vst-out', name: 'FM-1', type: 'output', state: 'connected', open: async () => {}, clear() {},
+  send: (d) => u.output.send(Uint8Array.from(d)) };
+Object.assign(vIn, { id: 'vst-in', name: 'FM-1', type: 'input', state: 'connected', open: async () => {}, onmidimessage: null });
+u.input.addEventListener('midimessage', (e) => { const ev = new Event('midimessage'); ev.data = e.data; vIn.dispatchEvent(ev); });
+const vAccess = Object.assign(new EventTarget(), { inputs: new Map([['vst-in', vIn]]), outputs: new Map([['vst-out', vOut]]), sysexEnabled: true });
+const vNav = { requestMIDIAccess: async () => vAccess, permissions: { query: async () => ({ state: 'granted' }) } };
+const vst = new RemoteFM1({ navigator: vNav, transport: 'midi', usb: 'off', hostId: 0xF0CEF0CE, hostName: 'fm1ception' });
+vst.setFrame(1, new Uint16Array(240 * 240).fill(0xffe0));
 // the shadow's first pixel (BE RGB565): which tab's screen the unit holds
-window.U = { world, u, from, px: () => { const s = world.shadow(u); return (s[0] << 8) | s[1]; }, lit: () => Array.from(world.leds(u).lit) };
+window.U = { world, u, from, vst, owner: () => world.F._fk_owner(u.h) >>> 0, started: () => world.stats(u).sessions_started, px: () => { const s = world.shadow(u); return (s[0] << 8) | s[1]; }, lit: () => Array.from(world.leds(u).lit) };
 document.title = 'ready';
 </script>
