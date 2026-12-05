@@ -3,6 +3,28 @@
   "repo": "https://github.com/Quixotic7/RemoteFM1",
   "releases": [
     {
+      "version": "0.5.0",
+      "date": "2026-12-05",
+      "tag": "v0.5.0",
+      "identity": "FM-1_72000500",
+      "license": "MPL-2.0",
+      "sha256": "142ffc8fc6543040653d1f463a8cf99cce99fb3f21b1aaf9e3c25e0ab0d9d455",
+      "usbOnly": {
+        "file": "remote-usb-0.5.0.fwsc",
+        "sha256": "0626056d667c1b60f356f8287525f3ad984911d381ecc3aa6e9216b0e37530de"
+      },
+      "wifi": {
+        "file": "remote-wifi-0.5.0.fwsc",
+        "sha256": "afae8909ce4130d139c31eaaffb8acf7ad45f9f3cf7596b6d952faaf19c35d1d",
+        "identity": "FM-1_729000500"
+      },
+      "notes": [
+        "Hosts stop fighting over the FM-1: when a VST, an app or another remotefm1.com tab takes the unit, the one that had it goes quiet (\"FM-1 in use elsewhere\") instead of taking it back, until you use it again. Hosts must be built with this release's libremotefm1 to benefit; older hosts work as before.",
+        "The settings' BLUETOOTH row (Bluetooth packages): shows Bluetooth's state and name; OCT- restarts Bluetooth, OCT+ twice forgets the radio's calibration. For an FM-1 no phone or computer finds.",
+        "Otherwise it works as 0.4.0 did; your cartridges, loops and settings stay."
+      ]
+    },
+    {
       "version": "0.4.0",
       "date": "2026-11-19",
       "tag": "v0.4.0",
