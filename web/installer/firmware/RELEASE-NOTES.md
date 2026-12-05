@@ -1,27 +1,30 @@
-# RemoteFM1 0.5.0
+# RemoteFM1 0.4.1
 
-Released 2026-12-05, built and signed on GitHub with `tools/hub_build.sh 0.5.0` (docs/RELEASING.md). It replaces 0.4.0.
-The packages install as `FM-1_72000500`, the Wi-Fi one as `FM-1_729000500`.
+Released 2026-12-05, built and signed on GitHub with `tools/hub_build.sh 0.4.1` (docs/RELEASING.md). It replaces 0.4.0.
+The two packages install as `FM-1_72000401`, the Wi-Fi one as `FM-1_729000401`.
 
 | Package | sha256 |
 | --- | --- |
-| `remote-0.5.0.fwsc`, USB + Bluetooth MIDI (the default) | `142ffc8fc6543040653d1f463a8cf99cce99fb3f21b1aaf9e3c25e0ab0d9d455` |
-| `remote-usb-0.5.0.fwsc`, USB only | `0626056d667c1b60f356f8287525f3ad984911d381ecc3aa6e9216b0e37530de` |
-| `remote-wifi-0.5.0.fwsc`, Wi-Fi, for an Ableton Move | `afae8909ce4130d139c31eaaffb8acf7ad45f9f3cf7596b6d952faaf19c35d1d` |
+| `remote-0.4.1.fwsc`, USB + Bluetooth MIDI (the default) | `0e1d4929f31117d38fa9648f0156476ce09a8db867ea97797ba35a81ae13bae2` |
+| `remote-usb-0.4.1.fwsc`, USB only | `b19f5c2c7cbe3898a1fdd4842c4145938a1c878842a588002fbf39ccfeab8587` |
+| `remote-wifi-0.4.1.fwsc`, Wi-Fi, for an Ableton Move | `3720ac557369268a3f6d73fae2b0bf249c64e85c86b3705a54d4dadf206657c0` |
 
 ## What changed from 0.4.0
 
-- **Hosts stop fighting over the FM-1.** Each host now names itself when it starts a session (a host id,
-  docs/PROTOCOL.md), and the FM-1 says which host has it. When a VST, an app or a remotefm1.com tab takes the unit,
-  the host that had it hears so at once, even over another cable or Bluetooth, and goes quiet instead of taking it
-  back; remotefm1.com shows "FM-1 in use elsewhere" and takes the unit back when you use that tab again. A host
-  built before this release works as before; FM-1Ception and other hosts benefit once they are rebuilt with this
-  release's libremotefm1.
-- **The settings' BLUETOOTH row** (the Bluetooth packages): it shows Bluetooth's state and the name it advertises,
-  for an FM-1 no phone or computer finds. OCT- restarts Bluetooth; OCT+ twice within 3 s forgets the radio's kept
-  calibration (the address and pairings stay). OCT- + OCT+ stays the panic.
-- **On remotefm1.com:** the FM-1 follows the tab you're using; other tabs say "FM-1 in another tab" and send nothing.
-- Otherwise it works as 0.4.0 did. Your cartridges, loops and settings stay.
+- **A BLUETOOTH row in the settings** (HOME held; the USB + Bluetooth package), for an FM-1 that no phone or
+  computer finds over Bluetooth:
+  - **Its state, big:** READY, LINKED (a device holds the link without listening, which hides the FM-1 from
+    everything else), CONNECTED, OFF, STARTING, RESTARTING or STUCK, and the name it advertises ("FM-1 3B9C").
+  - **OCT- RESTART** lets every Bluetooth link go and advertises again a second later. When Bluetooth was left off
+    (it stays off at the start after a Bluetooth crash), it starts it.
+  - **OCT+ twice, RECALIBRATE:** forgets the radio's saved calibration; the address and the pairings stay. Power
+    off and on (or RESTART, when Bluetooth is off) and it is measured again.
+  - OCT- + OCT+ together is still the panic.
+- The README has a "The FM-1 is not found over Bluetooth" table: what each state means and what to try.
+- **Two hosts no longer fight over one FM-1.** When a second app, browser tab or plugin takes the FM-1, the first
+  one now goes quiet and the site shows "FM-1 in use elsewhere"; using that tab again takes the FM-1 back. Hosts
+  older than this release behave as before (docs/PROTOCOL.md, host id).
+- Otherwise the packages work as 0.4.0 did. Your cartridges, loops and settings stay.
 
 # RemoteFM1 0.4.0
 

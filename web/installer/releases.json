@@ -3,25 +3,26 @@
   "repo": "https://github.com/Quixotic7/RemoteFM1",
   "releases": [
     {
-      "version": "0.5.0",
+      "version": "0.4.1",
       "date": "2026-12-05",
-      "tag": "v0.5.0",
-      "identity": "FM-1_72000500",
+      "tag": "v0.4.1",
+      "identity": "FM-1_72000401",
       "license": "MPL-2.0",
-      "sha256": "142ffc8fc6543040653d1f463a8cf99cce99fb3f21b1aaf9e3c25e0ab0d9d455",
+      "sha256": "0e1d4929f31117d38fa9648f0156476ce09a8db867ea97797ba35a81ae13bae2",
       "usbOnly": {
-        "file": "remote-usb-0.5.0.fwsc",
-        "sha256": "0626056d667c1b60f356f8287525f3ad984911d381ecc3aa6e9216b0e37530de"
+        "file": "remote-usb-0.4.1.fwsc",
+        "sha256": "b19f5c2c7cbe3898a1fdd4842c4145938a1c878842a588002fbf39ccfeab8587"
       },
       "wifi": {
-        "file": "remote-wifi-0.5.0.fwsc",
-        "sha256": "afae8909ce4130d139c31eaaffb8acf7ad45f9f3cf7596b6d952faaf19c35d1d",
-        "identity": "FM-1_729000500"
+        "file": "remote-wifi-0.4.1.fwsc",
+        "sha256": "3720ac557369268a3f6d73fae2b0bf249c64e85c86b3705a54d4dadf206657c0",
+        "identity": "FM-1_729000401"
       },
       "notes": [
-        "Hosts stop fighting over the FM-1: when a VST, an app or another remotefm1.com tab takes the unit, the one that had it goes quiet (\"FM-1 in use elsewhere\") instead of taking it back, until you use it again. Hosts must be built with this release's libremotefm1 to benefit; older hosts work as before.",
-        "The settings' BLUETOOTH row (Bluetooth packages): shows Bluetooth's state and name; OCT- restarts Bluetooth, OCT+ twice forgets the radio's calibration. For an FM-1 no phone or computer finds.",
-        "Otherwise it works as 0.4.0 did; your cartridges, loops and settings stay."
+        "A BLUETOOTH row at the end of the settings (USB + Bluetooth package), for an FM-1 that no phone or computer finds: its state (READY, LINKED, CONNECTED, OFF, STUCK) and the name it advertises.",
+        "OCT- RESTART lets every Bluetooth link go and advertises again a second later, or starts Bluetooth when it was left off after a crash. OCT+ twice RECALIBRATE forgets the radio's saved calibration (the pairings stay); power off and on to measure it again.",
+        "Two hosts no longer fight over one FM-1: when a second app, tab or plugin takes it, the first one goes quiet and says \"FM-1 in use elsewhere\" (using it again takes the FM-1 back).",
+        "Otherwise as 0.4.0; your cartridges, loops and settings stay."
       ]
     },
     {
