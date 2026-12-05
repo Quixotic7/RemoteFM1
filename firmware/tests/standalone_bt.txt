@@ -1,0 +1,230 @@
+# SPDX-License-Identifier: MPL-2.0
+# RemoteFM1 standalone: the settings' BLUETOOTH row (sa/sa_bt.c; the Bluetooth build, tests/run_tests.sh): its states,
+# OCT- RESTART (ready or linked: off, on again a second later, in every mode; off after a crash: started), OCT+ twice
+# RECALIBRATE (plat_ble_recal), disarmed by anything else or 3 s; OCT- + OCT+ still the panic; the octave as it was.
+# sa_bt_st: 0 OFF 1 STARTING 2 RESTARTING 3 READY 4 LINKED 5 CONNECTED 6 STUCK; sa_bt_line: 0 the name, 1 POWER OFF + ON,
+# 2 NOW RESTART, 3 BUSY, 4 NOT SAVED
+wait 1500
+expect ble 2
+expect sa_bt_row 10
+expect sa_nset 11
+# off the row OCT+ is the octave
+tap OCT+
+expect sa_oct 1
+wait 1200
+press HOME
+wait 600
+release HOME
+expect sa_screen 19
+turn SELECT 20
+expect sa_mfocus 10
+wait 50
+expect sa_bt_st 3
+expect sa_bt_line 0
+shot sa_bt_ready.png
+# KN1 nothing
+turn K1 1
+expect ble 2
+# linked, not listening; RESTART lets the link go (as OCT- is let go), and on again after a second; a second OCT- nothing
+ble link
+wait 50
+expect sa_bt_st 4
+shot sa_bt_linked.png
+press OCT-
+wait 50
+expect ble 2
+release OCT-
+wait 50
+expect ble 0
+expect sa_bt_st 2
+shot sa_bt_restarting.png
+tap OCT-
+wait 500
+expect ble 0
+wait 600
+expect ble 1
+wait 1100
+expect ble 2
+expect sa_bt_st 3
+expect sa_oct 1
+# connected
+ble connect
+wait 50
+expect sa_bt_st 5
+shot sa_bt_connected.png
+# RESTART, then HOME at once: on again all the same
+tap OCT-
+tap HOME
+wait 20
+expect sa_screen 0
+expect ble 0
+wait 2300
+expect ble 2
+# ... then MIDI REMOTE
+press HOME
+wait 600
+release HOME
+turn SELECT 20
+expect sa_mfocus 10
+tap OCT-
+expect ble 0
+press GLO
+press FX
+wait 20
+release FX
+release GLO
+expect sa_remote 1
+wait 2300
+expect ble 2
+press GLO
+press FX
+wait 20
+release FX
+release GLO
+expect sa_remote 0
+# ... then a host takes the FM-1
+expect sa_mfocus 10
+expect sa_screen 19
+tap OCT-
+expect ble 0
+rf hello usb
+rf session usb 1 3000
+expect sa_panel 1
+wait 1200
+expect ble 1
+wait 1100
+expect ble 2
+rf session usb 0
+wait 50
+expect sa_panel 0
+press HOME
+wait 600
+release HOME
+turn SELECT 20
+expect sa_mfocus 10
+# RECALIBRATE: once arms, and 3 s disarm
+tap OCT+
+wait 50
+expect sa_bt_armed 1
+expect ble_recals 0
+shot sa_bt_armed.png
+wait 3100
+expect sa_bt_armed 0
+# ... a knob, a key, OCT- (it restarts), another row disarm
+tap OCT+
+expect sa_bt_armed 1
+turn K2 1
+expect sa_bt_armed 0
+tap OCT+
+expect sa_bt_armed 1
+tapkey 4
+expect sa_bt_armed 0
+tap OCT+
+expect sa_bt_armed 1
+turn SELECT -1
+wait 5
+expect sa_bt_armed 0
+turn SELECT 1
+expect sa_mfocus 10
+tap OCT+
+tap OCT-
+expect sa_bt_armed 0
+expect ble_recals 0
+wait 2300
+expect ble 2
+# OCT- held on the row, OCT+ with it off the row: the panic, the octave as it is now (not as before the
+# OCT+ at the start)
+press OCT-
+wait 20
+turn SELECT -1
+wait 20
+press OCT+
+wait 20
+release OCT-
+release OCT+
+wait 50
+expect sa_oct 1
+expect ble 2
+turn SELECT 1
+expect sa_mfocus 10
+wait 1200
+# both: the panic, nothing else, the octave kept
+expect sa_panics >4
+press OCT-
+wait 20
+press OCT+
+wait 20
+release OCT-
+release OCT+
+wait 50
+expect ble 2
+expect sa_bt_armed 0
+expect ble_recals 0
+expect sa_oct 1
+wait 1200
+# not saved
+ble nosave
+tap OCT+
+tap OCT+
+wait 50
+expect sa_bt_line 4
+expect ble_recals 0
+shot sa_bt_nosave.png
+wait 2600
+expect sa_bt_line 0
+ble save
+# twice: forgotten; POWER OFF + ON stays, through a RESTART too (it measures nothing)
+tap OCT+
+tap OCT+
+wait 50
+expect ble_recals 1
+expect sa_bt_line 1
+expect sa_bt_st 3
+shot sa_bt_recal.png
+wait 4000
+expect sa_bt_line 1
+tap OCT-
+wait 2400
+expect ble 2
+expect sa_bt_line 1
+# off after a crash, the calibration forgotten: NOW RESTART, which starts it
+ble crashed
+wait 50
+expect sa_bt_st 0
+expect sa_bt_line 2
+shot sa_bt_off.png
+tap OCT-
+wait 50
+expect ble 1
+expect sa_bt_st 1
+expect sa_bt_line 0
+# ... no RECALIBRATE while it starts
+tap OCT+
+expect sa_bt_armed 0
+wait 1200
+expect sa_bt_st 3
+# a start that never ends: the settings wait to be saved, 20 s at most; STUCK, POWER OFF + ON; OCT- nothing;
+# RECALIBRATE is let through
+ble stuck
+wait 50
+expect sa_bt_st 0
+tap OCT-
+wait 50
+expect sa_bt_st 1
+turn SELECT -2
+turn K1 -1
+turn SELECT 2
+wait 15000
+expect sa_bt_st 1
+expect sa_store_dirty 1
+wait 6000
+expect sa_bt_st 6
+expect sa_bt_line 1
+expect sa_store_dirty 0
+shot sa_bt_stuck.png
+tap OCT-
+expect ble 1
+tap OCT+
+tap OCT+
+expect ble_recals 2
+expect sa_oct 1

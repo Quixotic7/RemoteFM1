@@ -181,10 +181,11 @@ settings):
 | KNOB LEDS | ON (an absolute knob's or MASTER's value on the 16 white keys' LEDs for 1.5 s) or OFF |
 | VELOCITY | ON (the keys' own velocity) or OFF (every note at 100) |
 | USB HOST | OFF or ON (the FM-1's packages; never kept: below) |
+| BLUETOOTH | its state and name (the Bluetooth packages); OCT- restarts it, OCT+ twice recalibrates it ("The FM-1 is not found", below) |
 
 docs/PROTOCOL.md section 8 has the details.
 
-**USB Host** (the settings' last row): the FM-1's USB port becomes the host of a USB-MIDI keyboard or synth, so a
+**USB Host** (the settings' USB HOST row): the FM-1's USB port becomes the host of a USB-MIDI keyboard or synth, so a
 keyboard plays the DX7 with no computer, and the FM-1's keys play a USB synth.
 
 - **Power**: the FM-1 gives the port no 5 V. Use a powered USB hub, or a powered OTG adapter, between the FM-1 and
@@ -214,6 +215,23 @@ finds RemoteFM1 by asking (HELLO), never by name. If the port shows up offline a
 is on at every power-on. Connect the FM-1 in Audio MIDI Setup > MIDI Studio > Bluetooth (on a Mac) or the app's Bluetooth MIDI page;
 its port is named after what it advertises, "FM-1 1F2D". The site and FM1VST send HELLO to any port whose name holds
 "FM-1", so they find it there too. The update path stays USB-only.
+
+**The FM-1 is not found over Bluetooth.** The radio calibrates itself at its first start and keeps the result; there is
+normally nothing to set up. Hold HOME for the settings and turn SELECT to the last row, BLUETOOTH (no such row: the
+USB-only or Wi-Fi package, which have no Bluetooth). KN1 does nothing there.
+
+| It says | What to do |
+|---|---|
+| READY | It advertises under the name shown. Look for it on the app's or the Mac's Bluetooth MIDI page, not in the phone's Bluetooth settings |
+| LINKED, CONNECTED | A device has the link (LINKED: its MIDI is not listening), and no other finds the FM-1 meanwhile. Turn Bluetooth off on that device, or press OCT- (RESTART), which lets the link go; the device may connect again |
+| OFF | After a crash of Bluetooth it stays off at the next start: OCT- starts it |
+| STUCK | It did not start within 20 s: turn the FM-1 off and on |
+
+If it is READY and still no device finds it, press OCT+ twice within 3 s (RECALIBRATE): the kept calibration is
+forgotten, the Bluetooth address and any pairings stay. Then do what the row says: POWER OFF + ON, or with Bluetooth
+off, NOW RESTART (OCT-). The radio is calibrated again at that start. NOT SAVED: the flash was not written and the old
+calibration is still there. BUSY: the flash is in use; press OCT- again in a moment. Starting Bluetooth from OFF stops
+the loops, the notes and, for about a second, the sound.
 
 **Sound over Bluetooth** (0.3.6, off by default): Bluetooth has room for the screen or the sound, not both. With the
 site's Settings > Use my FM-1 > **Sound on the FM-1 over Bluetooth** on, a Bluetooth session sends the firmware's

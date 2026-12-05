@@ -312,6 +312,22 @@ board (0xEB6014, 0x856014, 0xB36014) before that header.
 > `FM1B_REPO_ROOT` in the environment names the repository instead (RemoteFM1's `build.sh` sets it). Unset, nothing
 > changes.
 
+## fm1-base: `fm1-base/0013-ble-recal.patch` (2026-11-30)
+
+`include/plat.h`, `ble/shim/misc.c`, `ble/shim/shim.h`, `device/radio.c`, `device/bt_own.c`, `device/ble_none.c`,
+`host/plat_host.c`. Not offered upstream yet, and not tried on a unit. PR title if it is: **plat_ble_recal: forget the
+radio's kept calibration**
+
+> JieLi's Bluetooth measures the radio's trim at its first start, and the shim keeps it in `OBJ_BLE` (syscfg 187) for
+> every start after. A bad one could only be cleared with the whole object, the address and the bonds with it.
+> `plat_ble_recal()` takes that one record out, of the flash and of the shim's copy in RAM (the next `syscfg_write`
+> would write it back otherwise); the next start of Bluetooth measures it again. If the save fails, the copy is read
+> from the flash again, as it was, and the call returns a negative number. The own stack calibrates at every start:
+> there it does nothing. The simulator's `ble crashed` (off, as at the boot after a crash), `ble stuck` (and its next
+> start never ends), `ble nosave` / `ble save` and `expect ble_recals` test an app's use of it.
+
+RemoteFM1's settings use it (firmware/sa/sa_bt.c). Tests: tests/ble_cal_test.c, firmware/tests/standalone_bt.txt.
+
 ## fm1-base: `fm1-base/0010-wifi-ld-dsp-and-cpu2-in-ram.patch` (2026-11-19; the Wi-Fi test build only)
 
 `device/app_wifi.ld`, `tools/build.py`. For RemoteFM1 Wi-Fi (`build.sh --wifi`, docs/WIFI.md); nothing changes for a

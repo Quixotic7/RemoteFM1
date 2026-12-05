@@ -106,10 +106,13 @@ enum { SA_RMK_FIXED, SA_RMK_PLAY, SA_RMK_N };           /* its keys: fixed (as 0
 #ifndef FM1B_USB_HOST
 #define FM1B_USB_HOST 0
 #endif
-#define SA_NSET (9u + FM1B_USB_HOST + FM1B_WIFI)   /* the settings' rows: USB HOST, when built (fm1.toml usb_host),
-                                              * then WI-FI in the Wi-Fi build (sa_wifi.c) */
-#define SA_SET_USBH 9u                       /* (its row) */
+#define SA_NSET (9u + FM1B_USB_HOST + FM1B_WIFI + FM1B_BLE)   /* the settings' rows: USB HOST, when built (fm1.toml
+                                              * usb_host), then the radio's: WI-FI in the Wi-Fi build (sa_wifi.c),
+                                              * BLUETOOTH in the Bluetooth build (sa_bt.c), never both */
+#define SA_SET_SLOTS (SA_NSET + 1u)          /* their values and labels, and one past them: */
+#define SA_SET_USBH (FM1B_USB_HOST ? 9u : SA_NSET)   /* (USB HOST's row; the one past them when not built) */
 #define SA_SET_WIFI (9u + FM1B_USB_HOST)     /* (WI-FI's) */
+#define SA_SET_BT (9u + FM1B_USB_HOST)       /* (BLUETOOTH's) */
 #define SA_VEL_FIXED 100u                    /* VELOCITY off: every key's notes at this velocity */
 #define SA_MENU_MS 6000u                     /* (a menu's ov_until: unused since menus stay; kept for the touch) */
 enum { SA_LE_ON, SA_LE_OFF, SA_LE_CC };      /* a loop's events (sa_loop.c) */
@@ -553,11 +556,18 @@ static int sa_save_now(void)
     return 0;
 }
 
+#if FM1B_BLE
+static int sa_bt_starting(void);             /* (sa_bt.c) */
+#endif
 static void sa_store_step(void)
 {
     uint32_t since = plat_ms() - sa.store_ms;
     if (!sa.store_dirty || since < SA_STORE_MS || sa_bench_busy())
         return;
+#if FM1B_BLE
+    if (sa_bt_starting())
+        return;                              /* (the radio calibrating: no flash write now) */
+#endif
     if (sa_synth_voices() && since < SA_STORE_FORCE_MS)
         return;                              /* (a save stops the sound a moment: wait for a quiet one) */
     sa_save_now();
@@ -617,6 +627,9 @@ static uint32_t sa_key_vel(uint32_t k);   /* (below: VELOCITY) */
 #include "sa_remote.c"
 #if FM1B_WIFI
 #include "sa_wifi.c"
+#endif
+#if FM1B_BLE
+#include "sa_bt.c"
 #endif
 
 static void sa_settings_fill(sa_store_t *s)
@@ -1008,6 +1021,10 @@ static void sa_setopt(uint32_t o, int32_t d) /* the settings' rows: SCREEN KNOBS
         return;
     }
 #endif
+#if FM1B_BLE
+    if (o == SA_SET_BT)                      /* BLUETOOTH: OCT- and OCT+ only (sa_bt.c) */
+        return;
+#endif
     if (o == SA_SET_USBH) {
         sa_usbh_set(d);
         return;
@@ -1215,6 +1232,9 @@ static void sa_buttons(uint32_t btns)
         sa.hold_done |= eat;
     }
 #endif
+#if FM1B_BLE
+    down &= ~sa_bt_buttons(down, up, btns);  /* the BLUETOOTH row's OCT- and OCT+ (sa_bt.c) */
+#endif
     if (sa_rm_combo(down, btns)) {           /* GLO + FX: MIDI REMOTE (sa_remote.c) */
         sa.btns = btns;
         return;
@@ -1343,6 +1363,9 @@ static void sa_ms(uint32_t btns, const int32_t *steps)
 #if FM1B_WIFI
     sa_wifi_ms();                            /* the Wi-Fi page (its password wiped when it is not up) */
 #endif
+#if FM1B_BLE
+    sa_bt_ms();                              /* Bluetooth's restart ends in every mode */
+#endif
     if (sa.bench_was && !busy) {             /* the bench gave the synth back (sa_synth_init'ed): our voice again */
         sa_synth_cores(sab_cores_max());
         sa_load_voice();
@@ -1396,6 +1419,9 @@ static void sa_ms(uint32_t btns, const int32_t *steps)
         sa.keys = keys;
         return;
     }
+#if FM1B_BLE
+    sa_bt_other(keys & ~sa.keys, steps);
+#endif
     for (ch = keys ^ sa.keys, k = 0; ch; ch >>= 1, k++) {
         if (!(ch & 1u))
             continue;
@@ -1448,6 +1474,9 @@ static void sa_init(void)
     uint32_t k;
     memset(&sa, 0, sizeof sa);               /* (the simulator's reboot runs this again) */
     memset(&rm, 0, sizeof rm);               /* (MIDI REMOTE is never kept: off at power-on) */
+#if FM1B_BLE
+    memset(&sbt, 0, sizeof sbt);
+#endif
     sa_settings_defaults();
     sf_init();                               /* the data area's directory (sa_store.c) */
     memset(&ub, 0, sizeof ub);
