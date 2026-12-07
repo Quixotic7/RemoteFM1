@@ -171,6 +171,8 @@ body.ed-open #stage { width: calc(100% - var(--ed-w)); }
 #top nav a:hover { background: var(--chip); }
 #top nav #install-link { color: var(--key-text); height: 32px; display: inline-flex; align-items: center; padding: 0 12px; margin: 0 4px; }
 #top nav #install-link:hover { background: var(--key); }
+#top nav a.icon-link { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+#top nav a.icon-link svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #install-link .long { margin-left: .28em; }
 
 /* ---- my FM-1: the status dot (grey off, amber pulsing busy, green on, red bad), the header button, its menu */
@@ -545,7 +547,7 @@ body.learning #device { cursor: crosshair; }
   #top { gap: 6px; padding: 0 6px; }
   #top .brand b { display: none; }
   #status { display: none; }
-  #top nav a:last-child, #top nav #vst-link, #top nav #discord-link, #install-link .long { display: none; }
+  #top nav #site-src, #top nav #vst-link, #top nav #discord-link, #top nav a.icon-link, #install-link .long { display: none; }
   .src-link { width: 34px; padding: 0; justify-content: center; }
   .src-link .src-text, .src-link .src-arrow { display: none; }
   .ed-sub, .ed-src, .ed-mode { display: none; }
@@ -573,7 +575,7 @@ body.learning #device { cursor: crosshair; }
   #top { display: none; }
   #stage { height: 100%; }
 }
-@media (max-width: 1080px) {
+@media (max-width: 1340px) {
   #top nav #site-src { display: none; }
 }
 @media (max-width: 900px) {
