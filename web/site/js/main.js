@@ -393,6 +393,10 @@ function updateTitle() {
   document.title = e ? `${nameOf(e, state.wantEngine)} · FM-1 Player` : "FM-1 Player";
   $("fw-name").textContent = e ? nameOf(e, state.wantEngine) : "";
   $("fw-ver").textContent = e ? versionOf(e, state.wantEngine) : "";
+  // the issue form opens with the running firmware's name and version filled in
+  const issue = new URL("https://github.com/Quixotic7/RemoteFM1FW/issues/new?template=firmware-issue.yml");
+  if (e) issue.searchParams.set("name", `${nameOf(e, state.wantEngine)} ${versionOf(e, state.wantEngine)}`.trim());
+  $("issue-link").href = issue.href;
   updateSource();
   editorChanged();
 }
