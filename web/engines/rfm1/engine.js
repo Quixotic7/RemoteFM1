@@ -885,8 +885,10 @@ class Rfm1Engine {
         if (this.disposed) return { seq: this.screenSeq, pixels: this.screenCopy || new Uint16Array(LCD_PIXELS) };
         const seq = this.rt.dv.getUint32(this.panel + P.lcd_writes, true);
         if (seq !== this.screenSeq || !this.screenCopy) {
-            // the panel's RAM is big-endian RGB565 as sent: swapped to the value
-            const src = this.lcd, out = new Uint16Array(LCD_PIXELS);
+            // the panel's RAM is big-endian RGB565 as sent: swapped to the value, into one buffer kept for the
+            // instance (no 115 KB allocation per frame on the audio thread: garbage-collector pauses there are dropouts
+            // on a slow device; the host copies it before posting, and callers that keep a frame slice() it)
+            const src = this.lcd, out = this.screenCopy && this.screenCopy.length === LCD_PIXELS ? this.screenCopy : new Uint16Array(LCD_PIXELS);
             for (let i = 0; i < LCD_PIXELS; i++) { const v = src[i]; out[i] = (v >> 8) | ((v & 0xff) << 8); }
             this.screenCopy = out;
             this.screenSeq = seq;
@@ -912,7 +914,8 @@ class Rfm1Engine {
         if (!wide) { w = LCD_W; h = LCD_W; }
         const key = wide ? `w${w}x${h}:${this.word(p + 32)}` : `s${dv.getUint32(this.panel + P.lcd_writes, true)}`;
         if (key === this.scrKey && this.screenCopy) return out0();
-        const out = new Uint16Array(w * h);
+        // (the buffer reused while the size stays, as screen())
+        const out = this.screenCopy && this.screenCopy.length === w * h ? this.screenCopy : new Uint16Array(w * h);
         if (wide) {
             const u8 = this.rt.u8;
             for (let y = 0, o = 0; y < h; y++) {

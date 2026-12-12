@@ -28,6 +28,13 @@
 body:not(.light-plate) { --chip: rgba(255, 255, 255, .08); }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+/* the visible height: on Android Chrome 100% is the height with the address bar hidden, so with the bar showing the
+   faceplate's bottom sat under it (a phone on its side lost its lowest row); dvh follows the bar */
+@supports (height: 100dvh) { html, body { height: 100dvh; } }
+/* an instrument, not a document: holding a key or a button selects nothing and opens no Copy / Look Up callout
+   (iOS Safari); text that is read or typed (the sheets, the editor, fields) stays selectable */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable], .sheet-body, .credits, .credit-list, .ed-body, .toast { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 body {
   background: var(--body); color: var(--text); overflow: hidden;
   font: 500 14px/1.4 var(--ui); transition: background-color .2s;
