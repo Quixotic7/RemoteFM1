@@ -337,7 +337,11 @@ if (fwDir) {
       // the Hub's entry, when exactly one matches that way (the entry keeps the Hub's id, so its links stay)
       const bare = (s) => String(s).replace(/[-_]/g, "");
       const near = firmwares.map((f, k) => [f, k]).filter(([f]) => bare(f.id) === bare(r.id));
-      if (near.length === 1) { i = near[0][1]; console.log(`build_catalog: ${r.id}: ${name} joins the Hub's ${firmwares[i].id}`); }
+      // else an id of the author's own (theremin, the Hub's thethereminfiles): the entry of the same repository and name
+      const same = near.length || !r.repo ? [] : firmwares.map((f, k) => [f, k]).filter(([f]) => !f.rfm1
+        && String(f.repo || "").toLowerCase() === r.repo.toLowerCase() && String(f.name).toLowerCase() === String(r.name).toLowerCase());
+      const hit = near.length === 1 ? near : same.length === 1 ? same : null;
+      if (hit) { i = hit[0][1]; console.log(`build_catalog: ${r.id}: ${name} joins the Hub's ${firmwares[i].id}`); }
     }
     if (i < 0) {
       if (!card) console.log(`build_catalog: ${r.id} (${name}) has no card text in data/fw-catalog.json or RemoteFM1FW's catalog: category Other`);
