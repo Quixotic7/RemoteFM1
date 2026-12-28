@@ -322,6 +322,7 @@ if (fwDir) {
     if (m) sums.set(m[2], m[1].toLowerCase());
   }
   const ge = (a, b) => !b || compareVersions(a, b) >= 0 || (isPrerelease(b) && !isPrerelease(a));   // (a stable .rfm1 over a beta)
+  const JOINS = { theremin: "thethereminfiles" };   // an .rfm1's manifest id -> the Hub's id of the same firmware
   let added = 0, merged = 0, kept = 0;
   for (const [name, want] of [...sums].sort()) {
     const bytes = readFileSync(join(fwDir, name)), sha = createHash("sha256").update(bytes).digest("hex");
@@ -337,9 +338,9 @@ if (fwDir) {
       // the Hub's entry, when exactly one matches that way (the entry keeps the Hub's id, so its links stay)
       const bare = (s) => String(s).replace(/[-_]/g, "");
       const near = firmwares.map((f, k) => [f, k]).filter(([f]) => bare(f.id) === bare(r.id));
-      // else an id of the author's own (theremin, the Hub's thethereminfiles): the entry of the same repository and name
-      const same = near.length || !r.repo ? [] : firmwares.map((f, k) => [f, k]).filter(([f]) => !f.rfm1
-        && String(f.repo || "").toLowerCase() === r.repo.toLowerCase() && String(f.name).toLowerCase() === String(r.name).toLowerCase());
+      // else an id of the author's own, listed by name: joining by repository would rename entries the site already has,
+      // and their links and saves go by id
+      const same = firmwares.map((f, k) => [f, k]).filter(([f]) => f.id === JOINS[r.id]);
       const hit = near.length === 1 ? near : same.length === 1 ? same : null;
       if (hit) { i = hit[0][1]; console.log(`build_catalog: ${r.id}: ${name} joins the Hub's ${firmwares[i].id}`); }
     }
